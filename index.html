@@ -252,6 +252,9 @@ input.bigin{font-family:var(--f-display);font-size:1.5rem;padding:14px 16px;text
 .winner{font-size:clamp(1.8rem,6vw,2.6rem)}
 .results li .pts{margin-left:auto}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Modo pausa (desde Mundo de Bloques): no se puede salir a medias; al final se vuelve a construir */
+body:not(.pausa) .solo-pausa{display:none!important}
+body.pausa #b-again,body.pausa #b-leave2,body.pausa #b-leave3,body.pausa #b-leave4,body.pausa #b-leave5{display:none!important}
 </style>
 
 <div class="wrap">
@@ -321,6 +324,11 @@ input.bigin{font-family:var(--f-display);font-size:1.5rem;padding:14px 16px;text
   <div class="panel">
     <div><span class="lbl">Voz</span><div class="row voices" id="voices" role="group" aria-label="Voz"></div></div>
     <div><span class="lbl">Tamaño del rompecabezas</span><div class="pz-sizes" id="pz-sizes" role="group" aria-label="Tamaño del rompecabezas"><button type="button" data-n="3">3×3 · 9 piezas</button><button type="button" data-n="4">4×4 · 16 piezas</button></div><p class="status" id="pz-note"></p></div>
+    <div><span class="lbl">Pausa de lectura en Mundo de Bloques</span>
+      <p class="muted" style="margin:0 0 6px">Cada cuánto tiempo de construir se hace una ronda de palabras, y de cuántas palabras.</p>
+      <div class="pz-sizes" id="pausa-min" role="group" aria-label="Minutos entre pausas"><button type="button" data-v="5">5 min</button><button type="button" data-v="10">10 min</button><button type="button" data-v="15">15 min</button></div>
+      <div class="pz-sizes" id="pausa-rondas" role="group" aria-label="Palabras por pausa" style="margin-top:6px"><button type="button" data-v="3">3 palabras</button><button type="button" data-v="5">5 palabras</button></div>
+    </div>
     <div><span class="lbl">Reporte</span><button class="btn primary" id="b-report" type="button">📊 Ver cómo va <span id="rp-name"></span></button></div>
     <div><span class="lbl">Jugador</span>
       <div class="row"><button class="btn" id="b-del" type="button">Borrar a <span id="del-name"></span></button>
@@ -372,6 +380,7 @@ input.bigin{font-family:var(--f-display);font-size:1.5rem;padding:14px 16px;text
 <section id="v-prize" class="wrap narrow" hidden>
   <h1 class="home-title"><span class="emo">🎁</span> ¡Elige tu premio!</h1>
   <div class="bigs">
+    <button class="bigbtn solo-pausa" id="b-back-blocks" type="button" style="background:#9be08a"><span class="emo">🧱</span>Volver a construir</button>
     <button class="bigbtn go" id="b-prize-gato" type="button"><span class="emo">⭕</span>Gato</button>
     <button class="bigbtn go" id="b-prize-memo" type="button"><span class="emo">🃏</span>Memorama</button>
     <button class="bigbtn go" id="b-prize-maze" type="button"><span class="emo">🌀</span>Laberinto</button>
@@ -435,6 +444,7 @@ input.bigin{font-family:var(--f-display);font-size:1.5rem;padding:14px 16px;text
     <ul class="players results" id="res-list" style="width:100%;text-align:left"></ul>
     <p class="status" id="res-status"></p>
     <div class="row" style="justify-content:center">
+      <button class="btn primary solo-pausa" id="b-back-blocks2" type="button">🧱 Volver a construir</button>
       <button class="btn primary" id="b-again">Otra vez</button>
       <button class="linkbtn" id="b-leave3">Salir</button>
     </div>
@@ -486,7 +496,11 @@ const WORDS = [
   ["pas","pastel","🎂",3,["pas","tel"]],["cam","campana","🔔",3,["cam","pa","na"]],["hor","hormiga","🐜",3,["hor","mi","ga"]]
 ];
 const AVAS = ["🦊","🐻","🐼","🐯","🦄","🐸","🐙","🐵"];
-const ROUNDS = 3;
+// Modo pausa: Mundo de Bloques abre este juego para una ronda corta de lectura (?pausa=1&rondas=3&nombre=Leo)
+const PARAMS = (() => { try { return new URLSearchParams(location.search); } catch { return new Map(); } })();
+const PAUSA = PARAMS.get("pausa") === "1";
+let ROUNDS = 3;
+if (PAUSA && ["3", "5"].includes(PARAMS.get("rondas"))) ROUNDS = Number(PARAMS.get("rondas"));
 const $ = id => document.getElementById(id);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const VIEWS = ["v-lobby","v-who","v-newkid","v-friend","v-puzzles","v-settings","v-report","v-wait","v-game","v-prize","v-gato","v-memo","v-maze","v-results"];
@@ -1811,7 +1825,26 @@ $("b-again").onclick = () => {
   else if (G) startGame("local", G.players.map(p => ({ nick: p.nick, ava: p.ava })), makeDeck(Math.floor(Math.random() * 2 ** 31), G.deck.length, level));
 };
 // Primera pantalla: sin jugadores → crear uno; con varios → ¿Quién juega?; con uno → inicio.
-if (!profiles.length) openNewKid("me"); else { if (!cur) selectProfile(profiles[0]); else selectProfile(cur); show(profiles.length > 1 ? "v-who" : "v-lobby"); }
+if (PAUSA) {
+  // Usa el perfil con el mismo nombre que en Mundo de Bloques; si no hay, lo crea
+  document.body.classList.add("pausa");
+  const nombre = String(PARAMS.get("nombre") || "").trim().slice(0, 14);
+  let p = profiles.find(x => nombre && sameName(x.nick, nombre)) || cur || profiles[0];
+  if (!p) { p = { nick: nombre || "Jugador", ava: AVAS[0] }; profiles.push(p); saveProfiles(); }
+  selectProfile(p); startLocal(false);
+} else if (!profiles.length) openNewKid("me"); else { if (!cur) selectProfile(profiles[0]); else selectProfile(cur); show(profiles.length > 1 ? "v-who" : "v-lobby"); }
+// Al terminar la pausa de lectura, avisa a Mundo de Bloques para volver a construir
+const backToBlocks = () => { hush(); try { window.parent.postMessage({ type: "duelo-fin" }, /^https?:$/.test(location.protocol) ? location.origin : "*"); } catch {} };
+$("b-back-blocks").onclick = backToBlocks; $("b-back-blocks2").onclick = backToBlocks;
+// Ajustes de la pausa (los lee Mundo de Bloques en este mismo dispositivo)
+function renderPausa(){
+  const m = store.get("pausa-min") || "10", r = store.get("pausa-rondas") || "3";
+  document.querySelectorAll("#pausa-min button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === m));
+  document.querySelectorAll("#pausa-rondas button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === r));
+}
+document.querySelectorAll("#pausa-min button").forEach(b => b.onclick = () => { store.set("pausa-min", b.dataset.v); renderPausa(); });
+document.querySelectorAll("#pausa-rondas button").forEach(b => b.onclick = () => { store.set("pausa-rondas", b.dataset.v); renderPausa(); });
+renderPausa();
 ["b-leave1","b-leave2","b-leave3","b-leave4","b-leave5"].forEach(id => $(id).onclick = () => { if (G && G.mode !== "online") { G = null; hush(); hideExtras(); show("v-lobby"); } else leaveRoom(); });
 })();
 </script>

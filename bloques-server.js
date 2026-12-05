@@ -107,7 +107,7 @@ function attach(wss) {
   // Bucles: jugadores 10 veces por segundo, animales 4, guardado cada 15 s.
   setInterval(() => worlds.forEach(w => {
     if (!w.players.size) return;
-    toAll(w, { t: "players", list: [...w.players.values()].map(p => [p.id, p.name, p.color, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +p.yaw.toFixed(2)]) });
+    toAll(w, { t: "players", list: [...w.players.values()].map(p => [p.id, p.name, p.color, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +p.yaw.toFixed(2), p.reading ? 1 : 0]) });
   }), 100).unref();
   setInterval(() => worlds.forEach(w => {
     if (!w.players.size) return;
@@ -183,6 +183,8 @@ function attach(wss) {
         const [x, y, z] = m.p.map(Number);
         if ([x, y, z].every(Number.isFinite)) { me.x = Math.min(Math.max(x, -5), BW.W + 5); me.y = Math.min(Math.max(y, -5), BW.H + 10); me.z = Math.min(Math.max(z, -5), BW.D + 5); }
         if (Number.isFinite(+m.r)) me.yaw = +m.r;
+      } else if (m.t === "status") {
+        me.reading = !!m.reading; // está en su pausa de lectura: los demás ven 📖 sobre su muñeco
       } else if (m.t === "set") {
         const now = Date.now(); if (now - budget.t > 1000) budget = { t: now, n: 0 }; if (++budget.n > MAX_SETS_PER_SEC) return;
         const x = m.x | 0, y = m.y | 0, z = m.z | 0, id = m.id | 0;

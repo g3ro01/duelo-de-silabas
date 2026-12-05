@@ -56,6 +56,10 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
 #hud > *{pointer-events:auto}
 .top{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;justify-content:space-between;gap:8px;pointer-events:none}
 .top > *{pointer-events:auto}
+.tleft{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}
+#clock{font-variant-numeric:tabular-nums}
+#clock.soon{background:#fff3c4;border-color:#c98f00}
+#read-frame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:60;background:#fbfcff}
 .chip{background:rgba(255,253,246,.92);border:2px solid var(--ink);border-radius:999px;padding:4px 14px;font-weight:800;font-size:1.05rem;display:flex;gap:8px;align-items:center}
 .tbtns{display:flex;gap:8px}
 .ibtn{width:52px;height:52px;border-radius:16px;border:3px solid var(--ink);background:rgba(255,253,246,.95);font-size:1.6rem;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 var(--ink)}
@@ -137,7 +141,10 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
 
 <section id="hud" hidden>
   <div class="top">
-    <div class="chip" id="info"><span id="w-icon" style="font-size:1.5em;line-height:1">🌍</span> <span id="w-code"></span> · 👥 <span id="w-count">1</span></div>
+    <div class="tleft">
+      <div class="chip" id="info"><span id="w-icon" style="font-size:1.5em;line-height:1">🌍</span> <span id="w-code"></span> · 👥 <span id="w-count">1</span></div>
+      <div class="chip" id="clock" aria-label="Tiempo para la pausa de lectura">📚 <span id="clock-t"></span></div>
+    </div>
     <div class="tbtns">
       <button class="ibtn" id="b-full" type="button" aria-pressed="false" aria-label="Pantalla completa">⛶</button>
       <button class="ibtn" id="b-fly" type="button" aria-pressed="false" aria-label="Volar">🕊️</button>
@@ -401,6 +408,7 @@ function makePerson(name, color){
   const head = box(.48, .48, .48, 0xf1c27d, 0, 1.6, 0); g.add(head);
   g.add(box(.08, .08, .02, 0x1b1b1f, -.11, 1.64, .245), box(.08, .08, .02, 0x1b1b1f, .11, 1.64, .245));
   const l = label(name); l.position.set(0, 2.15, 0); g.add(l);
+  const book = label("📖 leyendo"); book.name = "book"; book.position.set(0, 2.6, 0); book.visible = false; g.add(book);
   return g;
 }
 function makeAnimal(type){
@@ -445,10 +453,10 @@ async function connect(msg){
     if (m.t === "set") { if (m.by !== myId) setBlock(m.x, m.y, m.z, m.id); return; }
     if (m.t === "players") {
       const seen = new Set();
-      m.list.forEach(([id, name, color, x, y, z, yaw]) => {
+      m.list.forEach(([id, name, color, x, y, z, yaw, reading]) => {
         if (id === myId) return; seen.add(id);
         let o = others.get(id); if (!o) { o = makePerson(name, color); o.position.set(x, y, z); scene.add(o); others.set(id, o); }
-        lerpTo(o, x, y, z, yaw);
+        lerpTo(o, x, y, z, yaw); o.getObjectByName("book").visible = !!reading;
       });
       others.forEach((o, id) => { if (!seen.has(id)) { scene.remove(o); others.delete(id); } });
       $("w-count").textContent = others.size + 1; return;
@@ -534,7 +542,43 @@ async function deleteWorld(wd){
   };
   sock.onerror = () => setStatus("No se pudo conectar. Intenta de nuevo.", true);
 }
-function leave(){ if (ws) { ws.onclose = null; ws.close(); ws = null; } $("hud").hidden = true; $("lost").hidden = true; $("start").hidden = false; drawMine(); }
+// ---------- pausa de lectura: cada N minutos de construir, una ronda corta del Duelo de Sílabas ----------
+// Los minutos y las palabras se eligen en Ajustes del Duelo de Sílabas (mismo dispositivo). El tiempo jugado se guarda,
+// así que recargar la página no salta la lectura.
+const TEST_SEG = SERVER.startsWith("http://") ? Number(new URLSearchParams(location.search).get("pausa_seg")) || 0 : 0;
+const pauseMs = () => { if (TEST_SEG) return TEST_SEG * 1000; const m = Number(store.get("pausa-min")); return ([5, 10, 15].includes(m) ? m : 10) * 60000; };
+const pauseWords = () => ["3", "5"].includes(store.get("pausa-rondas")) ? store.get("pausa-rondas") : "3";
+let playedMs = Number(store.get("bloques-tiempo")) || 0, reading = false, warned = false, saveIn = 0, readFrame = null;
+function tickClock(dt){
+  if (reading || document.visibilityState !== "visible") return;
+  playedMs += dt * 1000; saveIn -= dt;
+  if (saveIn <= 0) { saveIn = 3; store.set("bloques-tiempo", Math.round(playedMs)); }
+  const left = Math.max(0, pauseMs() - playedMs), sec = Math.ceil(left / 1000);
+  $("clock-t").textContent = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+  $("clock").classList.toggle("soon", left <= 60000);
+  if (!warned && left <= 60000 && pauseMs() > 90000) { warned = true; toast("En 1 minuto toca leer 📚"); beep(660); }
+  if (left <= 0) startReading();
+}
+function startReading(){
+  if (reading) return;
+  reading = true; store.set("bloques-tiempo", Math.round(playedMs));
+  Object.assign(input, { mx: 0, mz: 0, lx: 0, ly: 0, up: false, down: false }); keys.clear();
+  send({ t: "status", reading: true });
+  const name = (lastJoin && lastJoin.name) || $("name").value.trim() || "Jugador";
+  readFrame = document.createElement("iframe"); readFrame.id = "read-frame"; readFrame.title = "Pausa de lectura";
+  readFrame.allow = "fullscreen; autoplay";
+  readFrame.src = "../index.html?pausa=1&rondas=" + pauseWords() + "&nombre=" + encodeURIComponent(name);
+  document.body.append(readFrame);
+}
+function endReading(){
+  if (readFrame) { readFrame.remove(); readFrame = null; }
+  if (!reading) return;
+  reading = false; playedMs = 0; warned = false; store.set("bloques-tiempo", 0);
+  send({ t: "status", reading: false });
+  toast("¡Muy bien! A seguir construyendo 🧱"); beep(880);
+}
+addEventListener("message", e => { if (readFrame && e.source === readFrame.contentWindow && e.data && e.data.type === "duelo-fin") endReading(); });
+function leave(){ if (readFrame) { readFrame.remove(); readFrame = null; } reading = false; if (ws) { ws.onclose = null; ws.close(); ws = null; } $("hud").hidden = true; $("lost").hidden = true; $("start").hidden = false; drawMine(); }
 
 // ---------- inicio ----------
 let myColor = COLORS.includes(store.get("bloques-color")) ? store.get("bloques-color") : COLORS[1];
@@ -635,7 +679,8 @@ let last = performance.now();
 function frame(now){
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (blocks && !$("hud").hidden) {
-    readKeys(); step(dt);
+    if (!reading) { readKeys(); step(dt); }
+    tickClock(dt);
     sendTimer -= dt;
     if (sendTimer <= 0) { sendTimer = .1; const s = [P.x.toFixed(2), P.y.toFixed(2), P.z.toFixed(2), P.yaw.toFixed(2)].join(); if (s !== lastSent) { lastSent = s; send({ t: "pos", p: [P.x, P.y, P.z], r: P.yaw }); } }
     const k = Math.min(1, dt * 10);
