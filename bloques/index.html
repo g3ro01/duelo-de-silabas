@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Mundo de Bloques</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2f6fd6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bloques">
 <meta name="description" content="Construye con bloques junto con tus amigos: un mundo compartido por código.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
@@ -50,42 +57,46 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
 #cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none}
 #cross::before,#cross::after{content:"";position:absolute;background:#fff;box-shadow:0 0 0 1.5px rgba(29,36,51,.7);border-radius:2px}
 #cross::before{left:12px;top:2px;width:3px;height:22px}#cross::after{top:12px;left:2px;height:3px;width:22px}
-.rbtns .act{width:88px;height:88px;border-radius:22px;flex-direction:column;gap:0;font-size:2.1rem;line-height:1}
-.rbtns .act span{font-size:.95rem;font-weight:800}
-.rbtns .act.put{background:var(--block)}
-.rbtns .act.dig{background:#ffd9d4}
-.rbtns .act:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+/* Controles: palanca izquierda = caminar; palanca derecha = mirar; Saltar, Poner y Quitar alrededor de la derecha */
+#hud{--S:150px;--b:84px;--B:max(20px,env(safe-area-inset-bottom));--L:max(20px,env(safe-area-inset-left));--R:max(20px,env(safe-area-inset-right))}
+.stick{position:absolute;bottom:var(--B);width:var(--S);height:var(--S);border-radius:50%;background:rgba(255,255,255,.28);border:3px solid rgba(255,255,255,.75);touch-action:none}
+#joy{left:var(--L)}#look{right:var(--R)}
+.knob{position:absolute;left:50%;top:50%;width:calc(var(--S) * .38);height:calc(var(--S) * .38);margin:calc(var(--S) * -.19) 0 0 calc(var(--S) * -.19);border-radius:50%;background:rgba(255,255,255,.92);border:3px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:calc(var(--S) * .17);pointer-events:none}
+.cbtn{position:absolute;width:var(--b);height:var(--b);border-radius:50%;border:3px solid var(--ink);background:rgba(255,253,246,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:calc(var(--b) * .4);line-height:1;box-shadow:0 4px 0 var(--ink);touch-action:none}
+.cbtn span{font-size:calc(var(--b) * .17);font-weight:800}
+.cbtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.cbtn.put{background:var(--block)}.cbtn.dig{background:#ffd9d4}
+#b-up{right:calc(var(--R) + var(--S) / 2 - var(--b) / 2);bottom:calc(var(--B) + var(--S) + 10px)}
+#b-put{right:calc(var(--R) + var(--S) + 2px);bottom:calc(var(--B) + var(--S) - var(--b) * .25)}
+#b-dig{right:calc(var(--R) + var(--S) + 14px);bottom:var(--B)}
+#b-down{left:calc(var(--L) + var(--S) / 2 - var(--b) / 2);bottom:calc(var(--B) + var(--S) + 10px)}
+#palette{position:absolute;left:calc(var(--L) + var(--S) + 14px);right:calc(var(--R) + var(--S) + var(--b) + 28px);bottom:var(--B);display:flex;gap:6px;overflow-x:auto;padding:6px;background:rgba(29,36,51,.55);border-radius:16px;touch-action:pan-x;scrollbar-width:none}
+#palette button{flex:none;width:52px;height:52px;border-radius:10px;border:3px solid transparent;padding:0;background:none}
 #help{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 64px);transform:translateX(-50%);width:min(440px,calc(100% - 40px));max-height:calc(100% - 170px);overflow:auto;touch-action:pan-y;background:rgba(255,253,246,.97);border:3px solid var(--ink);border-radius:18px;padding:10px 44px 10px 14px;font-weight:700;font-size:.98rem;line-height:1.35;text-align:center;box-shadow:0 5px 0 var(--ink);cursor:pointer;z-index:5}
 #help-x{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:50%;border:2px solid var(--ink);background:#fff;font-weight:800;font-size:1rem;line-height:1;padding:0}
 #help b{white-space:nowrap}
-#joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 74px);width:136px;height:136px;border-radius:50%;background:rgba(255,255,255,.28);border:3px solid rgba(255,255,255,.7);touch-action:none}
-#knob{position:absolute;left:43px;top:43px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.9);border:3px solid var(--ink)}
-.rbtns{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 80px);display:flex;flex-direction:column;gap:12px}
-.rbtns .ibtn{width:72px;height:72px;font-size:2rem;border-radius:50%}
-#palette{position:absolute;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));max-width:calc(100% - 20px);display:flex;gap:6px;overflow-x:auto;padding:6px;background:rgba(29,36,51,.55);border-radius:16px;touch-action:pan-x;scrollbar-width:none}
-#palette button{flex:none;width:52px;height:52px;border-radius:10px;border:3px solid transparent;padding:0;background:none}
 #palette button canvas{width:100%;height:100%;border-radius:6px;display:block;image-rendering:pixelated}
 #palette button[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 2px var(--ink)}
 #toast{position:absolute;left:50%;top:76px;transform:translateX(-50%);background:rgba(29,36,51,.85);color:#fff;padding:6px 16px;border-radius:999px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 #toast.on{opacity:1}
 #lost{position:fixed;inset:0;background:rgba(29,36,51,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 .hint{font-size:.95rem;color:#3b4a63;margin:0}
-/* Pantallas bajas (celular acostado): todo más chico y los botones en fila para que nada se encime */
+/* Celular parado: la barra de bloques va abajo a lo ancho y las palancas un poco más arriba */
+@media (orientation:portrait){
+  #hud{--S:128px;--b:70px;--B:calc(max(12px,env(safe-area-inset-bottom)) + 72px)}
+  #palette{left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom))}
+}
+/* Pantallas bajas (celular acostado): todo más chico para que nada se encime */
 @media (max-height:520px){
+  #hud{--S:100px;--b:58px;--B:max(10px,env(safe-area-inset-bottom));--L:max(14px,env(safe-area-inset-left));--R:max(14px,env(safe-area-inset-right))}
   .top .ibtn{width:44px;height:44px;font-size:1.3rem;border-radius:13px;box-shadow:0 3px 0 var(--ink)}
   .chip{font-size:.95rem;padding:2px 12px}
   #palette{padding:4px;gap:4px;border-radius:12px}
   #palette button{width:40px;height:40px;border-width:2px}
-  .rbtns{flex-direction:row;align-items:flex-end;gap:8px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 58px)}
-  .rbtns .act{width:62px;height:62px;font-size:1.5rem;border-radius:16px}
-  .rbtns .act span{font-size:.72rem}
-  .rbtns .ibtn:not(.act){width:56px;height:56px;font-size:1.5rem}
-  #joy{width:100px;height:100px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 58px)}
-  #knob{left:27px;top:27px;width:40px;height:40px}
   #help{font-size:.88rem;top:calc(max(8px,env(safe-area-inset-top)) + 54px);max-height:calc(100% - 130px)}
   #toast{top:58px}
 }
-@media (pointer:fine){#joy,#b-up,#b-down{display:none}.rbtns .act{width:76px;height:76px}}
+@media (pointer:fine){.stick,#b-up,#b-down{display:none}#hud{--S:0px}#palette{left:20px;right:calc(var(--R) + 2 * var(--b) + 50px)}#b-put{bottom:calc(var(--B) + var(--b) + 12px)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -102,14 +113,18 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
       <span class="lbl">Tu color</span>
       <div class="colors" id="colors" role="group" aria-label="Color de tu personaje"></div>
     </div>
-    <button class="big" id="b-new" type="button">✨ Crear mundo nuevo</button>
+    <div class="panel">
+      <span class="lbl">Crear un mundo nuevo</span>
+      <button class="big" id="b-new" type="button">🌄 Con colinas, lagos y árboles</button>
+      <button class="big" id="b-flat" type="button" style="background:#9be08a">🟩 Plano, para empezar desde cero</button>
+    </div>
     <div class="panel">
       <label class="lbl" for="code">¿Tienes un código?</label>
       <div class="row"><input type="text" id="code" maxlength="20" autocomplete="off" placeholder="luna-27"><button class="btn" id="b-join" type="button">Entrar</button></div>
       <div id="mine-box" hidden><span class="lbl">Mis mundos</span><div class="worlds" id="mine"></div></div>
     </div>
     <p class="status" id="status" aria-live="polite"></p>
-    <p class="hint">En tableta: el círculo de la izquierda camina y arrastrar el dedo mira. Apunta con el cuadrito y toca 🧱 Poner o ⛏️ Quitar (o toca el suelo). En computadora: W A S D para caminar, arrastra el ratón para mirar, clic pone y clic derecho quita.</p>
+    <p class="hint">En tableta o celular: palanca izquierda para caminar, palanca derecha para mirar, y 🧱 Poner, ⛏️ Quitar y ⬆️ Saltar junto a la palanca derecha. ⛶ pone pantalla completa. En computadora: W A S D para caminar, arrastra el ratón para mirar, clic pone y clic derecho quita.</p>
   </div>
 </section>
 
@@ -117,21 +132,21 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
   <div class="top">
     <div class="chip" id="info">🌍 <span id="w-code"></span> · 👥 <span id="w-count">1</span></div>
     <div class="tbtns">
+      <button class="ibtn" id="b-full" type="button" aria-pressed="false" aria-label="Pantalla completa">⛶</button>
       <button class="ibtn" id="b-fly" type="button" aria-pressed="false" aria-label="Volar">🕊️</button>
       <button class="ibtn" id="b-exit" type="button" aria-label="Salir">🚪</button>
     </div>
   </div>
-  <div id="joy" aria-label="Control para caminar"><div id="knob"></div></div>
+  <div class="stick" id="joy" aria-label="Palanca para caminar"><div class="knob">🚶</div></div>
+  <div class="stick" id="look" aria-label="Palanca para mirar"><div class="knob">👀</div></div>
   <div id="cross" aria-hidden="true"></div>
-  <div class="rbtns">
-    <button class="ibtn act put" id="b-put" type="button" aria-label="Poner un bloque donde apunta el cuadrito">🧱<span>Poner</span></button>
-    <button class="ibtn act dig" id="b-dig" type="button" aria-label="Quitar el bloque al que apuntas">⛏️<span>Quitar</span></button>
-    <button class="ibtn" id="b-up" type="button" aria-label="Saltar o subir">⬆️</button>
-    <button class="ibtn" id="b-down" type="button" aria-label="Bajar" hidden>⬇️</button>
-  </div>
+  <button class="cbtn" id="b-up" type="button" aria-label="Saltar o subir">⬆️<span>Saltar</span></button>
+  <button class="cbtn put" id="b-put" type="button" aria-label="Poner un bloque donde apunta el cuadrito">🧱<span>Poner</span></button>
+  <button class="cbtn dig" id="b-dig" type="button" aria-label="Quitar el bloque al que apuntas">⛏️<span>Quitar</span></button>
+  <button class="cbtn" id="b-down" type="button" aria-label="Bajar" hidden>⬇️<span>Bajar</span></button>
   <div id="palette" role="group" aria-label="Bloques"></div>
   <div id="toast"></div>
-  <div id="help" hidden role="dialog" aria-label="Ayuda"><button id="help-x" type="button" aria-label="Cerrar ayuda">✕</button>El <b>cuadrito de color</b> muestra dónde aparecerá tu bloque. Apunta moviendo la vista y toca <b>🧱 Poner</b>. Para quitar un bloque apúntale y toca <b>⛏️ Quitar</b>. También puedes tocar el suelo con el dedo.<br><button class="btn" id="b-help-ok" type="button" style="margin-top:6px">¡Entendido!</button></div>
+  <div id="help" hidden role="dialog" aria-label="Ayuda"><button id="help-x" type="button" aria-label="Cerrar ayuda">✕</button>La <b>palanca izquierda</b> camina y la <b>derecha</b> mira. El <b>cuadrito de color</b> muestra dónde aparecerá tu bloque: toca <b>🧱 Poner</b>. Para quitar, apúntale a un bloque y toca <b>⛏️ Quitar</b>.<br><button class="btn" id="b-help-ok" type="button" style="margin-top:6px">¡Entendido!</button></div>
 </section>
 
 <section id="lost" hidden>
@@ -270,8 +285,11 @@ function hits(x, y, z){
   }
   return false;
 }
-const input = { mx: 0, mz: 0, up: false, down: false };
+const input = { mx: 0, mz: 0, up: false, down: false, lx: 0, ly: 0 };
 function step(dt){
+  // palanca derecha: mientras está inclinada, la vista sigue girando
+  if (Math.abs(input.lx) > .12) P.yaw -= input.lx * 2.4 * dt;
+  if (Math.abs(input.ly) > .12) P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch + input.ly * 1.7 * dt));
   const inWater = get(Math.floor(P.x), Math.floor(P.y + .5), Math.floor(P.z)) === B.WATER;
   const speed = P.fly ? 7 : inWater ? 2.6 : 4.3;
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
@@ -404,8 +422,8 @@ function setStatus(t, err){ $("status").textContent = t; $("status").classList.t
 let lastJoin = null;
 async function connect(msg){
   if (!renderer) { setStatus("Este dispositivo no puede mostrar gráficos 3D.", true); return; }
-  $("b-new").disabled = $("b-join").disabled = true;
-  if (!(await wake())) { setStatus("No se pudo conectar. Revisa tu internet e intenta de nuevo.", true); $("b-new").disabled = $("b-join").disabled = false; return; }
+  $("b-new").disabled = $("b-flat").disabled = $("b-join").disabled = true;
+  if (!(await wake())) { setStatus("No se pudo conectar. Revisa tu internet e intenta de nuevo.", true); $("b-new").disabled = $("b-flat").disabled = $("b-join").disabled = false; return; }
   setStatus("Entrando…");
   const name = $("name").value.trim().slice(0, 14) || "Amigo"; store.set("bloques-nombre", name);
   lastJoin = { ...msg, name, color: myColor };
@@ -414,7 +432,7 @@ async function connect(msg){
   ws.onopen = () => send(lastJoin);
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
-    if (m.t === "error") { setStatus(m.msg, true); $("b-new").disabled = $("b-join").disabled = false; ws.close(); return; }
+    if (m.t === "error") { setStatus(m.msg, true); $("b-new").disabled = $("b-flat").disabled = $("b-join").disabled = false; ws.close(); return; }
     if (m.t === "world") { entered = true; enterWorld(m); return; }
     if (m.t === "set") { if (m.by !== myId) setBlock(m.x, m.y, m.z, m.id); return; }
     if (m.t === "players") {
@@ -432,11 +450,11 @@ async function connect(msg){
       m.list.forEach(([id, type, x, y, z, yaw]) => { let a = animals.get(id); if (!a) { a = makeAnimal(type); a.position.set(x, y, z); scene.add(a); animals.set(id, a); } lerpTo(a, x, y, z, yaw); });
     }
   };
-  ws.onclose = () => { if (entered && !$("hud").hidden) $("lost").hidden = false; else if (!entered) { $("b-new").disabled = $("b-join").disabled = false; if (!$("status").classList.contains("err")) setStatus("No se pudo conectar. Intenta de nuevo.", true); } };
+  ws.onclose = () => { if (entered && !$("hud").hidden) $("lost").hidden = false; else if (!entered) { $("b-new").disabled = $("b-flat").disabled = $("b-join").disabled = false; if (!$("status").classList.contains("err")) setStatus("No se pudo conectar. Intenta de nuevo.", true); } };
 }
 function enterWorld(m){
   myId = m.you; code = m.code; myColor = m.color;
-  blocks = BW.generate(m.seed);
+  blocks = BW.generate(m.seed, m.kind);
   m.edits.forEach(([i, id]) => { blocks[+i] = id; });
   chunks.forEach(list => list.forEach(x => { scene.remove(x); x.geometry.dispose(); })); chunks.clear();
   others.forEach(o => scene.remove(o)); others.clear(); animals.forEach(a => scene.remove(a)); animals.clear();
@@ -445,7 +463,7 @@ function enterWorld(m){
   $("w-code").textContent = code; $("w-count").textContent = 1;
   remember(code);
   $("start").hidden = true; $("lost").hidden = true; $("hud").hidden = false; setStatus("");
-  $("b-new").disabled = $("b-join").disabled = false;
+  $("b-new").disabled = $("b-flat").disabled = $("b-join").disabled = false;
   toast("¡Comparte el código " + code + " con tus amigos!");
   $("help").hidden = store.get("bloques-ayuda") === "1";
 }
@@ -471,8 +489,22 @@ let myColor = COLORS.includes(store.get("bloques-color")) ? store.get("bloques-c
   draw(); drawMine();
   if (!renderer) setStatus("Este dispositivo no puede mostrar gráficos 3D.", true);
 })();
-$("b-new").onclick = () => connect({ t: "create" });
-$("b-join").onclick = () => { const c = $("code").value.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, ""); if (!c) { setStatus("Escribe el código que te dio tu amigo, por ejemplo luna-27", true); return; } connect({ t: "join", code: c }); };
+// Pantalla completa (esconde la barra del navegador) y, si se puede, la deja acostada
+const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function goFull(){
+  if (!canFull || isFull()) return;
+  const el = document.documentElement;
+  try { const req = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : el.webkitRequestFullscreen(); Promise.resolve(req).then(() => { try { screen.orientation.lock("landscape").catch(() => {}); } catch {} }).catch(() => {}); } catch {}
+}
+$("b-full").onclick = () => { if (isFull()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch {} } else goFull(); };
+const onFullChange = () => $("b-full").setAttribute("aria-pressed", isFull());
+document.addEventListener("fullscreenchange", onFullChange); document.addEventListener("webkitfullscreenchange", onFullChange);
+if (!canFull) $("b-full").hidden = true;
+const touchy = matchMedia("(pointer:coarse)").matches;
+$("b-new").onclick = () => { if (touchy) goFull(); connect({ t: "create", kind: "natural" }); };
+$("b-flat").onclick = () => { if (touchy) goFull(); connect({ t: "create", kind: "plano" }); };
+$("b-join").onclick = () => { const c = $("code").value.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, ""); if (!c) { setStatus("Escribe el código que te dio tu amigo, por ejemplo luna-27", true); return; } if (touchy) goFull(); connect({ t: "join", code: c }); };
 $("code").addEventListener("keydown", e => { if (e.key === "Enter") $("b-join").click(); });
 $("b-exit").onclick = leave; $("b-lost-exit").onclick = leave;
 $("b-retry").onclick = () => { $("lost").hidden = true; leave(); connect({ t: "join", code }); };
@@ -498,15 +530,17 @@ hold($("b-up"), "up"); hold($("b-down"), "down");
     box.append(b);
   });
 })();
-// joystick
-(function joystick(){
-  const j = $("joy"), k = $("knob"); let id = null;
-  const set = e => { const r = j.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = e.clientX - cx, dy = e.clientY - cy; const l = Math.hypot(dx, dy), max = 46; if (l > max) { dx *= max / l; dy *= max / l; } k.style.transform = `translate(${dx}px,${dy}px)`; input.mx = dx / max; input.mz = -dy / max; };
-  j.addEventListener("pointerdown", e => { e.preventDefault(); id = e.pointerId; j.setPointerCapture(id); set(e); });
-  j.addEventListener("pointermove", e => { if (e.pointerId === id) set(e); });
-  const end = e => { if (e.pointerId !== id) return; id = null; k.style.transform = ""; input.mx = input.mz = 0; };
-  j.addEventListener("pointerup", end); j.addEventListener("pointercancel", end);
-})();
+// Palancas: izquierda camina, derecha mira
+function stick(el, onMove){
+  const k = el.querySelector(".knob"); let id = null;
+  const set = e => { const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, max = r.width * .34; let dx = e.clientX - cx, dy = e.clientY - cy; const l = Math.hypot(dx, dy); if (l > max) { dx *= max / l; dy *= max / l; } k.style.transform = `translate(${dx}px,${dy}px)`; onMove(dx / max, -dy / max); };
+  el.addEventListener("pointerdown", e => { e.preventDefault(); id = e.pointerId; el.setPointerCapture(id); set(e); });
+  el.addEventListener("pointermove", e => { if (e.pointerId === id) set(e); });
+  const end = e => { if (e.pointerId !== id) return; id = null; k.style.transform = ""; onMove(0, 0); };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+}
+stick($("joy"), (x, y) => { input.mx = x; input.mz = y; });
+stick($("look"), (x, y) => { input.lx = x; input.ly = y; });
 // mirar arrastrando y tocar para poner/quitar
 (function look(){
   const cv = $("view"), ptr = new Map();

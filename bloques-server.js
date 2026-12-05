@@ -18,12 +18,12 @@ function makeStore() {
     const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl, max: 3 });
     pool.on("error", e => console.log("Base de datos: " + e.message));
     let ready = null;
-    const init = () => ready || (ready = pool.query("CREATE TABLE IF NOT EXISTS mundos (code text PRIMARY KEY, seed bigint NOT NULL, edits jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())").catch(e => { ready = null; throw e; }));
+    const init = () => ready || (ready = pool.query("CREATE TABLE IF NOT EXISTS mundos (code text PRIMARY KEY, seed bigint NOT NULL, edits jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())").then(() => pool.query("ALTER TABLE mundos ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'natural'")).catch(e => { ready = null; throw e; }));
     init().then(() => console.log("Base de datos lista"), e => console.log("Base de datos no disponible todavía: " + e.message));
     return {
       kind: "postgres",
-      async get(code) { await init(); const r = await pool.query("SELECT seed, edits FROM mundos WHERE code = $1", [code]); return r.rows[0] ? { seed: Number(r.rows[0].seed), edits: r.rows[0].edits } : null; },
-      async create(code, seed) { await init(); const r = await pool.query("INSERT INTO mundos (code, seed) VALUES ($1, $2) ON CONFLICT DO NOTHING", [code, seed]); return r.rowCount === 1; },
+      async get(code) { await init(); const r = await pool.query("SELECT seed, edits, kind FROM mundos WHERE code = $1", [code]); return r.rows[0] ? { seed: Number(r.rows[0].seed), edits: r.rows[0].edits, kind: r.rows[0].kind } : null; },
+      async create(code, seed, kind) { await init(); const r = await pool.query("INSERT INTO mundos (code, seed, kind) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [code, seed, kind]); return r.rowCount === 1; },
       async save(code, edits) { await init(); await pool.query("UPDATE mundos SET edits = $2, updated_at = now() WHERE code = $1", [code, JSON.stringify(edits)]); }
     };
   }
@@ -34,7 +34,7 @@ function makeStore() {
   return {
     kind: file ? "archivo" : "memoria",
     async get(code) { return data[code] || null; },
-    async create(code, seed) { if (data[code]) return false; data[code] = { seed, edits: {} }; flush(); return true; },
+    async create(code, seed, kind) { if (data[code]) return false; data[code] = { seed, kind, edits: {} }; flush(); return true; },
     async save(code, edits) { if (data[code]) { data[code].edits = edits; flush(); } }
   };
 }
@@ -53,9 +53,10 @@ function attach(wss) {
     if (worlds.has(code)) return worlds.get(code);
     const rec = await store.get(code); if (!rec) return null;
     if (worlds.size >= MAX_WORLDS_LOADED) return null;
-    const blocks = BW.generate(rec.seed), edits = {};
+    const kind = BW.KINDS.includes(rec.kind) ? rec.kind : "natural";
+    const blocks = BW.generate(rec.seed, kind), edits = {};
     for (const [k, v] of Object.entries(rec.edits || {})) { const i = +k, id = +v; if (i >= 0 && i < blocks.length && id >= 0 && id <= BW.MAX_ID) { blocks[i] = id; edits[i] = id; } }
-    const w = { code, seed: rec.seed, blocks, edits, dirty: false, players: new Map(), animals: spawnAnimals(blocks, rec.seed) };
+    const w = { code, seed: rec.seed, kind, blocks, edits, dirty: false, players: new Map(), animals: spawnAnimals(blocks, rec.seed) };
     worlds.set(code, w); return w;
   }
   function spawnAnimals(blocks, seed) {
@@ -108,10 +109,10 @@ function attach(wss) {
     if (!w.players.size && !w.dirty) worlds.delete(w.code); // se descarga cuando ya nadie juega y está guardado
   }), 15000).unref();
 
-  async function newCode() {
+  async function newCode(kind) {
     for (let i = 0; i < 30; i++) {
       const code = WORDS[Math.floor(Math.random() * WORDS.length)] + "-" + (10 + Math.floor(Math.random() * 90));
-      if (await store.create(code, BW.hash32(code + ":" + Date.now()))) return code;
+      if (await store.create(code, BW.hash32(code + ":" + Date.now()), kind)) return code;
     }
     return null;
   }
@@ -126,7 +127,7 @@ function attach(wss) {
       if (!m || typeof m !== "object") return;
       if (m.t === "create" || m.t === "join") {
         if (w) return;
-        let code = m.t === "create" ? await newCode() : String(m.code || "").toLowerCase().trim();
+        let code = m.t === "create" ? await newCode(BW.KINDS.includes(m.kind) ? m.kind : "natural") : String(m.code || "").toLowerCase().trim();
         if (!code) return send(ws, { t: "error", msg: "No se pudo crear el mundo. Intenta otra vez." });
         if (!ROOM_RE.test(code)) return send(ws, { t: "error", msg: "Ese código no es válido. Se ve así: luna-27" });
         let world; try { world = await load(code); } catch (e) { return send(ws, { t: "error", msg: "El servidor no pudo abrir el mundo. Intenta en un momento." }); }
@@ -138,7 +139,7 @@ function attach(wss) {
         const [sx, sz] = spawnPoint(w);
         me = { id: nextId++, name: cleanName(m.name), color, x: sx, y: BW.surface(w.blocks, Math.floor(sx), Math.floor(sz)) + .1, z: sz, yaw: 0 };
         w.players.set(ws, me);
-        send(ws, { t: "world", code: w.code, seed: w.seed, edits: Object.entries(w.edits), you: me.id, color, spawn: [me.x, me.y, me.z] });
+        send(ws, { t: "world", code: w.code, seed: w.seed, kind: w.kind, edits: Object.entries(w.edits), you: me.id, color, spawn: [me.x, me.y, me.z] });
         return;
       }
       if (!w) return;

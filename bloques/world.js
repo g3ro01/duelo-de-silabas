@@ -29,7 +29,17 @@
     };
   }
 
-  function generate(seed) {
+  // Mundo plano para empezar desde cero: piedra, tierra y pasto parejo, sin agua ni árboles.
+  const FLAT = 4;
+  function generateFlat() {
+    const blocks = new Uint8Array(W * H * D);
+    for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) for (let y = 0; y <= FLAT; y++)
+      blocks[idx(x, y, z)] = y === 0 ? B.STONE : y < FLAT ? B.DIRT : B.GRASS;
+    return blocks;
+  }
+
+  function generate(seed, kind) {
+    if (kind === "plano") return generateFlat();
     const r = rng(seed), big = noise2(r, 16), small = noise2(r, 6);
     const blocks = new Uint8Array(W * H * D), height = new Int16Array(W * D);
     for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
@@ -69,6 +79,7 @@
     return 1;
   }
 
-  const api = { W, H, D, SEA, B, NAMES, MAX_ID, hash32, rng, idx, inside, solid, generate, surface };
+  const KINDS = ["natural", "plano"];
+  const api = { W, H, D, SEA, B, NAMES, MAX_ID, KINDS, hash32, rng, idx, inside, solid, generate, surface };
   if (typeof module === "object" && module.exports) module.exports = api; else root.BlockWorld = api;
 })(typeof self !== "undefined" ? self : this);
