@@ -47,7 +47,16 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
 .tbtns{display:flex;gap:8px}
 .ibtn{width:52px;height:52px;border-radius:16px;border:3px solid var(--ink);background:rgba(255,253,246,.95);font-size:1.6rem;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 var(--ink)}
 .ibtn[aria-pressed="true"]{background:var(--block)}
-#mode{width:auto;padding:0 14px;font-size:1.2rem;font-weight:800;gap:6px}
+#cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none}
+#cross::before,#cross::after{content:"";position:absolute;background:#fff;box-shadow:0 0 0 1.5px rgba(29,36,51,.7);border-radius:2px}
+#cross::before{left:12px;top:2px;width:3px;height:22px}#cross::after{top:12px;left:2px;height:3px;width:22px}
+.rbtns .act{width:88px;height:88px;border-radius:22px;flex-direction:column;gap:0;font-size:2.1rem;line-height:1}
+.rbtns .act span{font-size:.95rem;font-weight:800}
+.rbtns .act.put{background:var(--block)}
+.rbtns .act.dig{background:#ffd9d4}
+.rbtns .act:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+#help{position:absolute;left:50%;top:50%;transform:translate(-50%,40px);max-width:min(420px,calc(100% - 40px));background:rgba(255,253,246,.96);border:3px solid var(--ink);border-radius:18px;padding:12px 16px;font-weight:700;text-align:center;box-shadow:0 5px 0 var(--ink)}
+#help b{white-space:nowrap}
 #joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 74px);width:136px;height:136px;border-radius:50%;background:rgba(255,255,255,.28);border:3px solid rgba(255,255,255,.7);touch-action:none}
 #knob{position:absolute;left:43px;top:43px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.9);border:3px solid var(--ink)}
 .rbtns{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 80px);display:flex;flex-direction:column;gap:12px}
@@ -60,7 +69,7 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
 #toast.on{opacity:1}
 #lost{position:fixed;inset:0;background:rgba(29,36,51,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 .hint{font-size:.95rem;color:#3b4a63;margin:0}
-@media (pointer:fine){#joy,.rbtns{display:none}}
+@media (pointer:fine){#joy,#b-up,#b-down{display:none}.rbtns .act{width:76px;height:76px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -84,7 +93,7 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
       <div id="mine-box" hidden><span class="lbl">Mis mundos</span><div class="worlds" id="mine"></div></div>
     </div>
     <p class="status" id="status" aria-live="polite"></p>
-    <p class="hint">En tableta: el círculo de la izquierda camina, arrastra el dedo para mirar y toca un bloque para poner o quitar. En computadora: W A S D, arrastra el ratón para mirar y haz clic.</p>
+    <p class="hint">En tableta: el círculo de la izquierda camina y arrastrar el dedo mira. Apunta con el cuadrito y toca 🧱 Poner o ⛏️ Quitar (o toca el suelo). En computadora: W A S D para caminar, arrastra el ratón para mirar, clic pone y clic derecho quita.</p>
   </div>
 </section>
 
@@ -92,18 +101,21 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
   <div class="top">
     <div class="chip" id="info">🌍 <span id="w-code"></span> · 👥 <span id="w-count">1</span></div>
     <div class="tbtns">
-      <button class="ibtn" id="mode" type="button" aria-label="Cambiar entre poner y quitar bloques">🧱 Poner</button>
       <button class="ibtn" id="b-fly" type="button" aria-pressed="false" aria-label="Volar">🕊️</button>
       <button class="ibtn" id="b-exit" type="button" aria-label="Salir">🚪</button>
     </div>
   </div>
   <div id="joy" aria-label="Control para caminar"><div id="knob"></div></div>
+  <div id="cross" aria-hidden="true"></div>
   <div class="rbtns">
+    <button class="ibtn act put" id="b-put" type="button" aria-label="Poner un bloque donde apunta el cuadrito">🧱<span>Poner</span></button>
+    <button class="ibtn act dig" id="b-dig" type="button" aria-label="Quitar el bloque al que apuntas">⛏️<span>Quitar</span></button>
     <button class="ibtn" id="b-up" type="button" aria-label="Saltar o subir">⬆️</button>
     <button class="ibtn" id="b-down" type="button" aria-label="Bajar" hidden>⬇️</button>
   </div>
   <div id="palette" role="group" aria-label="Bloques"></div>
   <div id="toast"></div>
+  <div id="help" hidden>El <b>cuadrito de color</b> muestra dónde aparecerá tu bloque. Apunta moviendo la vista y toca <b>🧱 Poner</b>. Para quitar un bloque apúntale y toca <b>⛏️ Quitar</b>. También puedes tocar el suelo con el dedo.<br><button class="btn" id="b-help-ok" type="button" style="margin-top:8px">¡Entendido!</button></div>
 </section>
 
 <section id="lost" hidden>
@@ -284,24 +296,48 @@ function raycast(sx, sy){
   }
   return null;
 }
-let mode = "put", current = B.BRICK;
-function act(sx, sy){
-  const h = raycast(sx, sy); if (!h) return;
-  if (mode === "put") {
-    const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2];
-    if (!BW.inside(x, y, z) || y === 0) return;
-    const there = get(x, y, z); if (there !== B.AIR && there !== B.WATER) return;
+let current = B.BRICK;
+const center = () => [innerWidth / 2, innerHeight / 2];
+// Dónde quedaría un bloque nuevo si se pone apuntando a (sx, sy); null si no se puede
+function placeSpot(h){
+  if (!h) return null;
+  const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2];
+  if (!BW.inside(x, y, z) || y === 0) return null;
+  const there = get(x, y, z); if (there !== B.AIR && there !== B.WATER) return null;
+  return [x, y, z];
+}
+const onMe = (x, y, z) => x + 1 > P.x - RAD && x < P.x + RAD && z + 1 > P.z - RAD && z < P.z + RAD && y + 1 > P.y && y < P.y + TALL;
+function act(sx, sy, what){
+  const h = raycast(sx, sy);
+  if (!h) { toast("Apunta al suelo o a un bloque 👇"); beep(200); return; }
+  if (what === "put") {
+    const spot = placeSpot(h); if (!spot) { toast("Ahí no cabe un bloque"); return; }
+    const [x, y, z] = spot;
     // no poner un bloque donde está parado el jugador
-    if (x + 1 > P.x - RAD && x < P.x + RAD && z + 1 > P.z - RAD && z < P.z + RAD && y + 1 > P.y && y < P.y + TALL) { toast("¡Ahí estás parado!"); return; }
-    send({ t: "set", x, y, z, id: current }); setBlock(x, y, z, current); pop(x, y, z);
+    if (onMe(x, y, z)) { toast("¡Ahí estás parado! Aléjate un paso"); return; }
+    send({ t: "set", x, y, z, id: current }); setBlock(x, y, z, current); pop(x, y, z, true);
   } else {
     if (h.y === 0) { toast("El piso de abajo no se puede quitar"); return; }
-    send({ t: "set", x: h.x, y: h.y, z: h.z, id: B.AIR }); setBlock(h.x, h.y, h.z, B.AIR); pop(h.x, h.y, h.z);
+    send({ t: "set", x: h.x, y: h.y, z: h.z, id: B.AIR }); setBlock(h.x, h.y, h.z, B.AIR); pop(h.x, h.y, h.z, false);
   }
 }
 // Un pequeño destello donde se puso o quitó el bloque
 const popMesh = new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.06, 1.06), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); scene.add(popMesh);
-let popT = 0; function pop(x, y, z){ popMesh.position.set(x + .5, y + .5, z + .5); popT = .25; beep(mode === "put" ? 520 : 300); }
+let popT = 0; function pop(x, y, z, put){ popMesh.position.set(x + .5, y + .5, z + .5); popT = .25; beep(put ? 520 : 300); }
+// Cuadrito fantasma (dónde aparecerá el bloque) y contorno del bloque al que se apunta
+const GHOST_COLOR = { [B.GRASS]: 0x5cb85c, [B.DIRT]: 0x8b5a3c, [B.STONE]: 0x8e9399, [B.SAND]: 0xe8d38f, [B.WOOD]: 0x7a5230, [B.PLANK]: 0xc49a5c, [B.LEAVES]: 0x3d9140, [B.BRICK]: 0xb5483b, [B.GLASS]: 0xc8ebff,
+  [B.WHITE]: 0xf4f4f4, [B.RED]: 0xd8453b, [B.YELLOW]: 0xf3c623, [B.BLUE]: 0x2f6fd6, [B.GREEN]: 0x3fae49, [B.ORANGE]: 0xf28a2e, [B.PINK]: 0xf38bbd, [B.PURPLE]: 0x8e5cd9, [B.BLACK]: 0x2a2a33 };
+const ghost = new THREE.Group();
+const ghostFill = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .45, depthWrite: false }));
+ghost.add(ghostFill, new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)), new THREE.LineBasicMaterial({ color: 0xffffff })));
+const aimBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)), new THREE.LineBasicMaterial({ color: 0x1d2433 }));
+scene.add(ghost, aimBox); ghost.visible = aimBox.visible = false;
+function updateAim(){
+  const h = raycast(...center()), spot = placeSpot(h);
+  aimBox.visible = !!h; if (h) aimBox.position.set(h.x + .5, h.y + .5, h.z + .5);
+  ghost.visible = !!spot && !onMe(...spot);
+  if (ghost.visible) { ghost.position.set(spot[0] + .5, spot[1] + .5, spot[2] + .5); ghostFill.material.color.setHex(GHOST_COLOR[current] || 0xffffff); }
+}
 
 // ---------- sonidos pequeños ----------
 let ac = null;
@@ -389,12 +425,13 @@ function enterWorld(m){
   chunks.forEach(list => list.forEach(x => { scene.remove(x); x.geometry.dispose(); })); chunks.clear();
   others.forEach(o => scene.remove(o)); others.clear(); animals.forEach(a => scene.remove(a)); animals.clear();
   buildAll();
-  [P.x, P.y, P.z] = m.spawn; P.vx = P.vy = P.vz = 0; P.yaw = Math.PI; P.pitch = -.2;
+  [P.x, P.y, P.z] = m.spawn; P.vx = P.vy = P.vz = 0; P.yaw = Math.PI; P.pitch = -.45;
   $("w-code").textContent = code; $("w-count").textContent = 1;
   remember(code);
   $("start").hidden = true; $("lost").hidden = true; $("hud").hidden = false; setStatus("");
   $("b-new").disabled = $("b-join").disabled = false;
   toast("¡Comparte el código " + code + " con tus amigos!");
+  $("help").hidden = store.get("bloques-ayuda") === "1";
 }
 function remember(c){
   let list = []; try { list = JSON.parse(store.get("bloques-mundos")) || []; } catch {}
@@ -427,7 +464,9 @@ $("info").onclick = () => { try { navigator.clipboard.writeText(code).then(() =>
 
 // ---------- controles ----------
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2200); }
-$("mode").onclick = () => { mode = mode === "put" ? "dig" : "put"; $("mode").textContent = mode === "put" ? "🧱 Poner" : "⛏️ Quitar"; beep(mode === "put" ? 600 : 360); };
+$("b-put").onclick = () => act(...center(), "put");
+$("b-dig").onclick = () => act(...center(), "dig");
+$("b-help-ok").onclick = () => { $("help").hidden = true; store.set("bloques-ayuda", "1"); };
 $("b-fly").onclick = () => { P.fly = !P.fly; P.vy = 0; $("b-fly").setAttribute("aria-pressed", P.fly); $("b-down").hidden = !P.fly; toast(P.fly ? "Volando: ⬆️ sube, ⬇️ baja" : "Caminando"); };
 const hold = (el, key) => { el.addEventListener("pointerdown", e => { e.preventDefault(); input[key] = true; el.setPointerCapture(e.pointerId); }); ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => el.addEventListener(ev, () => input[key] = false)); };
 hold($("b-up"), "up"); hold($("b-down"), "down");
@@ -437,7 +476,7 @@ hold($("b-up"), "up"); hold($("b-down"), "down");
   PALETTE.forEach((id, k) => {
     const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", BW.NAMES[id]); b.setAttribute("aria-pressed", id === current);
     const c = document.createElement("canvas"); c.width = c.height = T; const t = tileFor(id, 4); c.getContext("2d").drawImage(atlas, (t % COLS) * T, Math.floor(t / COLS) * T, T, T, 0, 0, T, T); b.append(c);
-    b.onclick = () => { current = id; [...box.children].forEach(x => x.setAttribute("aria-pressed", x === b)); if (mode !== "put") $("mode").click(); toast(BW.NAMES[id]); };
+    b.onclick = () => { current = id; [...box.children].forEach(x => x.setAttribute("aria-pressed", x === b)); toast(BW.NAMES[id]); };
     box.append(b);
   });
 })();
@@ -460,7 +499,7 @@ hold($("b-up"), "up"); hold($("b-down"), "down");
     const s = e.pointerType === "mouse" ? .005 : .007;
     P.yaw -= dx * s; P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - dy * s));
   });
-  const end = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.moved < 12 && performance.now() - p.t < 400) act(e.clientX, e.clientY); };
+  const end = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.moved < 12 && performance.now() - p.t < 400) act(e.clientX, e.clientY, e.pointerType === "mouse" && e.button === 2 ? "dig" : "put"); };
   cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", e => ptr.delete(e.pointerId));
   cv.addEventListener("contextmenu", e => e.preventDefault());
 })();
@@ -469,7 +508,7 @@ const keys = new Set();
 addEventListener("keydown", e => {
   if ($("hud").hidden || e.target.tagName === "INPUT") return;
   keys.add(e.code);
-  if (e.code === "KeyF") $("b-fly").click(); if (e.code === "KeyQ" || e.code === "KeyE") $("mode").click();
+  if (e.code === "KeyF") $("b-fly").click(); if (e.code === "KeyE") $("b-put").click(); if (e.code === "KeyQ") $("b-dig").click();
   const n = parseInt(e.key, 10); if (n >= 1 && n <= 9) $("palette").children[n - 1].click();
   if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
 });
@@ -493,6 +532,7 @@ function frame(now){
     others.forEach(o => { o.position.x += (o.tx - o.position.x) * k; o.position.y += (o.ty - o.position.y) * k; o.position.z += (o.tz - o.position.z) * k; o.rotation.y = o.tyaw + Math.PI; });
     animals.forEach(a => { a.position.x += (a.tx - a.position.x) * k; a.position.y += (a.ty - a.position.y) * k; a.position.z += (a.tz - a.position.z) * k; a.rotation.y = a.tyaw; });
     clouds.position.x = (clouds.position.x + dt * .4) % 40;
+    updateAim();
     if (popT > 0) { popT -= dt; popMesh.material.opacity = Math.max(0, popT * 2.4); }
   }
   if (renderer) renderer.render(scene, camera);
