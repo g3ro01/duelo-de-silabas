@@ -2,7 +2,7 @@
   "name": "duelo-de-silabas",
   "version": "1.0.0",
   "private": true,
-  "description": "Relevo en tiempo real para jugar Duelo de Sílabas en línea",
+  "description": "Relevo del Duelo de Sílabas y servidor de Mundo de Bloques",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -11,6 +11,7 @@
     "node": ">=18"
   },
   "dependencies": {
-    "ws": "8.18.0"
+    "ws": "8.18.0",
+    "pg": "8.13.1"
   }
 }

@@ -16,9 +16,15 @@ const server = http.createServer((req, res) => {
   if (req.url === "/health") { res.writeHead(200, { "content-type": "text/plain", "access-control-allow-origin": "*" }); return res.end("ok"); }
   res.writeHead(404); res.end();
 });
-const wss = new WebSocketServer({
-  server, maxPayload: 8192,
-  verifyClient: ({ origin }) => ALLOWED.includes(origin) || (process.env.ALLOW_LOCAL === "1" && LOCAL.test(origin || "null"))
+const originOk = origin => ALLOWED.includes(origin) || (process.env.ALLOW_LOCAL === "1" && LOCAL.test(origin || "null"));
+const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 });
+// Mundo de Bloques vive en /bloques; todo lo demás es el relevo del Duelo de Sílabas.
+const blocksWss = new WebSocketServer({ noServer: true, maxPayload: 16384 });
+require("./bloques-server.js").attach(blocksWss);
+server.on("upgrade", (req, socket, head) => {
+  if (!originOk(req.headers.origin)) { socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); return socket.destroy(); }
+  const target = (req.url || "").startsWith("/bloques") ? blocksWss : wss;
+  target.handleUpgrade(req, socket, head, ws => target.emit("connection", ws, req));
 });
 
 const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
