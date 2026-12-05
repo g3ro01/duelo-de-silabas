@@ -55,7 +55,8 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
 .rbtns .act.put{background:var(--block)}
 .rbtns .act.dig{background:#ffd9d4}
 .rbtns .act:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-#help{position:absolute;left:50%;top:50%;transform:translate(-50%,40px);max-width:min(420px,calc(100% - 40px));background:rgba(255,253,246,.96);border:3px solid var(--ink);border-radius:18px;padding:12px 16px;font-weight:700;text-align:center;box-shadow:0 5px 0 var(--ink)}
+#help{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 64px);transform:translateX(-50%);width:min(440px,calc(100% - 40px));max-height:calc(100% - 170px);overflow:auto;touch-action:pan-y;background:rgba(255,253,246,.97);border:3px solid var(--ink);border-radius:18px;padding:10px 44px 10px 14px;font-weight:700;font-size:.98rem;line-height:1.35;text-align:center;box-shadow:0 5px 0 var(--ink);cursor:pointer;z-index:5}
+#help-x{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:50%;border:2px solid var(--ink);background:#fff;font-weight:800;font-size:1rem;line-height:1;padding:0}
 #help b{white-space:nowrap}
 #joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 74px);width:136px;height:136px;border-radius:50%;background:rgba(255,255,255,.28);border:3px solid rgba(255,255,255,.7);touch-action:none}
 #knob{position:absolute;left:43px;top:43px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.9);border:3px solid var(--ink)}
@@ -69,6 +70,21 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
 #toast.on{opacity:1}
 #lost{position:fixed;inset:0;background:rgba(29,36,51,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 .hint{font-size:.95rem;color:#3b4a63;margin:0}
+/* Pantallas bajas (celular acostado): todo más chico y los botones en fila para que nada se encime */
+@media (max-height:520px){
+  .top .ibtn{width:44px;height:44px;font-size:1.3rem;border-radius:13px;box-shadow:0 3px 0 var(--ink)}
+  .chip{font-size:.95rem;padding:2px 12px}
+  #palette{padding:4px;gap:4px;border-radius:12px}
+  #palette button{width:40px;height:40px;border-width:2px}
+  .rbtns{flex-direction:row;align-items:flex-end;gap:8px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 58px)}
+  .rbtns .act{width:62px;height:62px;font-size:1.5rem;border-radius:16px}
+  .rbtns .act span{font-size:.72rem}
+  .rbtns .ibtn:not(.act){width:56px;height:56px;font-size:1.5rem}
+  #joy{width:100px;height:100px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 58px)}
+  #knob{left:27px;top:27px;width:40px;height:40px}
+  #help{font-size:.88rem;top:calc(max(8px,env(safe-area-inset-top)) + 54px);max-height:calc(100% - 130px)}
+  #toast{top:58px}
+}
 @media (pointer:fine){#joy,#b-up,#b-down{display:none}.rbtns .act{width:76px;height:76px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -115,7 +131,7 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
   </div>
   <div id="palette" role="group" aria-label="Bloques"></div>
   <div id="toast"></div>
-  <div id="help" hidden>El <b>cuadrito de color</b> muestra dónde aparecerá tu bloque. Apunta moviendo la vista y toca <b>🧱 Poner</b>. Para quitar un bloque apúntale y toca <b>⛏️ Quitar</b>. También puedes tocar el suelo con el dedo.<br><button class="btn" id="b-help-ok" type="button" style="margin-top:8px">¡Entendido!</button></div>
+  <div id="help" hidden role="dialog" aria-label="Ayuda"><button id="help-x" type="button" aria-label="Cerrar ayuda">✕</button>El <b>cuadrito de color</b> muestra dónde aparecerá tu bloque. Apunta moviendo la vista y toca <b>🧱 Poner</b>. Para quitar un bloque apúntale y toca <b>⛏️ Quitar</b>. También puedes tocar el suelo con el dedo.<br><button class="btn" id="b-help-ok" type="button" style="margin-top:6px">¡Entendido!</button></div>
 </section>
 
 <section id="lost" hidden>
@@ -315,7 +331,7 @@ function act(sx, sy, what){
     const [x, y, z] = spot;
     // no poner un bloque donde está parado el jugador
     if (onMe(x, y, z)) { toast("¡Ahí estás parado! Aléjate un paso"); return; }
-    send({ t: "set", x, y, z, id: current }); setBlock(x, y, z, current); pop(x, y, z, true);
+    send({ t: "set", x, y, z, id: current }); setBlock(x, y, z, current); pop(x, y, z, true); closeHelp();
   } else {
     if (h.y === 0) { toast("El piso de abajo no se puede quitar"); return; }
     send({ t: "set", x: h.x, y: h.y, z: h.z, id: B.AIR }); setBlock(h.x, h.y, h.z, B.AIR); pop(h.x, h.y, h.z, false);
@@ -466,7 +482,9 @@ $("info").onclick = () => { try { navigator.clipboard.writeText(code).then(() =>
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2200); }
 $("b-put").onclick = () => act(...center(), "put");
 $("b-dig").onclick = () => act(...center(), "dig");
-$("b-help-ok").onclick = () => { $("help").hidden = true; store.set("bloques-ayuda", "1"); };
+// La ayuda se cierra tocándola en cualquier parte (o la ✕, o ¡Entendido!), y también al poner el primer bloque
+const closeHelp = () => { if ($("help").hidden) return; $("help").hidden = true; store.set("bloques-ayuda", "1"); };
+$("help").onclick = closeHelp;
 $("b-fly").onclick = () => { P.fly = !P.fly; P.vy = 0; $("b-fly").setAttribute("aria-pressed", P.fly); $("b-down").hidden = !P.fly; toast(P.fly ? "Volando: ⬆️ sube, ⬇️ baja" : "Caminando"); };
 const hold = (el, key) => { el.addEventListener("pointerdown", e => { e.preventDefault(); input[key] = true; el.setPointerCapture(e.pointerId); }); ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => el.addEventListener(ev, () => input[key] = false)); };
 hold($("b-up"), "up"); hold($("b-down"), "down");
