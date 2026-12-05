@@ -12,13 +12,19 @@ const COLORS = ["#e2574c", "#2f6fd6", "#23894b", "#f5b700", "#9b5de5", "#ff6fb5"
 function makeStore() {
   if (process.env.DATABASE_URL) {
     const { Pool } = require("pg");
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSL === "0" ? false : { rejectUnauthorized: false }, max: 3 });
-    const ready = pool.query("CREATE TABLE IF NOT EXISTS mundos (code text PRIMARY KEY, seed bigint NOT NULL, edits jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())");
+    // La dirección interna de Render (sin dominio) no usa SSL; la externa (…render.com) sí.
+    let host = ""; try { host = new URL(process.env.DATABASE_URL).hostname; } catch {}
+    const ssl = process.env.PGSSL === "0" ? false : process.env.PGSSL === "1" || host.includes(".") ? { rejectUnauthorized: false } : false;
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl, max: 3 });
+    pool.on("error", e => console.log("Base de datos: " + e.message));
+    let ready = null;
+    const init = () => ready || (ready = pool.query("CREATE TABLE IF NOT EXISTS mundos (code text PRIMARY KEY, seed bigint NOT NULL, edits jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())").catch(e => { ready = null; throw e; }));
+    init().then(() => console.log("Base de datos lista"), e => console.log("Base de datos no disponible todavía: " + e.message));
     return {
       kind: "postgres",
-      async get(code) { await ready; const r = await pool.query("SELECT seed, edits FROM mundos WHERE code = $1", [code]); return r.rows[0] ? { seed: Number(r.rows[0].seed), edits: r.rows[0].edits } : null; },
-      async create(code, seed) { await ready; const r = await pool.query("INSERT INTO mundos (code, seed) VALUES ($1, $2) ON CONFLICT DO NOTHING", [code, seed]); return r.rowCount === 1; },
-      async save(code, edits) { await ready; await pool.query("UPDATE mundos SET edits = $2, updated_at = now() WHERE code = $1", [code, JSON.stringify(edits)]); }
+      async get(code) { await init(); const r = await pool.query("SELECT seed, edits FROM mundos WHERE code = $1", [code]); return r.rows[0] ? { seed: Number(r.rows[0].seed), edits: r.rows[0].edits } : null; },
+      async create(code, seed) { await init(); const r = await pool.query("INSERT INTO mundos (code, seed) VALUES ($1, $2) ON CONFLICT DO NOTHING", [code, seed]); return r.rowCount === 1; },
+      async save(code, edits) { await init(); await pool.query("UPDATE mundos SET edits = $2, updated_at = now() WHERE code = $1", [code, JSON.stringify(edits)]); }
     };
   }
   const file = process.env.DATA_FILE;
@@ -114,7 +120,8 @@ function attach(wss) {
   wss.on("connection", ws => {
     let w = null, me = null, budget = { t: Date.now(), n: 0 };
     ws.alive = true; ws.on("pong", () => { ws.alive = true; });
-    ws.on("message", async raw => {
+    ws.on("message", raw => handle(raw).catch(e => { console.log("Error atendiendo un mensaje: " + e.message); send(ws, { t: "error", msg: "El servidor tuvo un problema. Intenta otra vez en un momento." }); }));
+    async function handle(raw) {
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (!m || typeof m !== "object") return;
       if (m.t === "create" || m.t === "join") {
@@ -149,7 +156,7 @@ function attach(wss) {
         w.blocks[i] = id; w.edits[i] = id; w.dirty = true;
         toAll(w, { t: "set", x, y, z, id, by: me.id });
       }
-    });
+    }
     ws.on("close", () => { if (w) { w.players.delete(ws); toAll(w, { t: "left", id: me.id }); saveWorld(w); } });
   });
   setInterval(() => wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; ws.ping(); }), 25000).unref();
