@@ -40,8 +40,14 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
 .row{display:flex;gap:8px;align-items:center}
 .btn{border:3px solid var(--ink);border-radius:14px;background:#fff;font-weight:800;font-size:1.15rem;padding:8px 16px;box-shadow:0 4px 0 var(--ink);white-space:nowrap}
 .btn[disabled]{opacity:.5}
-.worlds{display:flex;gap:8px;flex-wrap:wrap}
-.worlds button{border:2px solid var(--edge);border-radius:12px;background:#fff;padding:6px 12px;font-weight:700}
+.worlds{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.wcard{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;border:3px solid var(--ink);border-radius:16px;background:#fff;padding:8px 4px 6px;font-weight:800;box-shadow:0 4px 0 var(--ink);min-width:0}
+.wcard .wi{font-size:2.6rem;line-height:1.1}
+.wcard .wc{font-size:.85rem;color:#3b4a63;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.wcard.own{background:#fff8dc}
+.wdel{position:absolute;top:-10px;right:-10px;width:32px;height:32px;border-radius:50%;border:2px solid var(--ink);background:#fff;font-size:.95rem;padding:0;line-height:1}
+.wask{grid-column:1/-1;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;background:#ffe9e6;border:2px solid var(--bad);border-radius:14px;padding:8px;font-weight:800}
+.count{font-weight:700;color:#3b4a63;margin:0;text-align:center}
 .status{min-height:1.4em;text-align:center;font-weight:700;color:#14406e;margin:0}
 .status.err{color:var(--bad)}
 
@@ -113,15 +119,16 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
       <span class="lbl">Tu color</span>
       <div class="colors" id="colors" role="group" aria-label="Color de tu personaje"></div>
     </div>
+    <div class="panel" id="mine-box" hidden><span class="lbl">Mis mundos (toca uno para entrar)</span><div class="worlds" id="mine"></div></div>
     <div class="panel">
       <span class="lbl">Crear un mundo nuevo</span>
+      <p class="count" id="own-count"></p>
       <button class="big" id="b-new" type="button">🌄 Con colinas, lagos y árboles</button>
       <button class="big" id="b-flat" type="button" style="background:#9be08a">🟩 Plano, para empezar desde cero</button>
     </div>
     <div class="panel">
       <label class="lbl" for="code">¿Tienes un código?</label>
       <div class="row"><input type="text" id="code" maxlength="20" autocomplete="off" placeholder="luna-27"><button class="btn" id="b-join" type="button">Entrar</button></div>
-      <div id="mine-box" hidden><span class="lbl">Mis mundos</span><div class="worlds" id="mine"></div></div>
     </div>
     <p class="status" id="status" aria-live="polite"></p>
     <p class="hint">En tableta o celular: palanca izquierda para caminar, palanca derecha para mirar, y 🧱 Poner, ⛏️ Quitar y ⬆️ Saltar junto a la palanca derecha. ⛶ pone pantalla completa. En computadora: W A S D para caminar, arrastra el ratón para mirar, clic pone y clic derecho quita.</p>
@@ -130,7 +137,7 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
 
 <section id="hud" hidden>
   <div class="top">
-    <div class="chip" id="info">🌍 <span id="w-code"></span> · 👥 <span id="w-count">1</span></div>
+    <div class="chip" id="info"><span id="w-icon" style="font-size:1.5em;line-height:1">🌍</span> <span id="w-code"></span> · 👥 <span id="w-count">1</span></div>
     <div class="tbtns">
       <button class="ibtn" id="b-full" type="button" aria-pressed="false" aria-label="Pantalla completa">⛶</button>
       <button class="ibtn" id="b-fly" type="button" aria-pressed="false" aria-label="Volar">🕊️</button>
@@ -422,17 +429,18 @@ function setStatus(t, err){ $("status").textContent = t; $("status").classList.t
 let lastJoin = null;
 async function connect(msg){
   if (!renderer) { setStatus("Este dispositivo no puede mostrar gráficos 3D.", true); return; }
-  $("b-new").disabled = $("b-flat").disabled = $("b-join").disabled = true;
-  if (!(await wake())) { setStatus("No se pudo conectar. Revisa tu internet e intenta de nuevo.", true); $("b-new").disabled = $("b-flat").disabled = $("b-join").disabled = false; return; }
+  setBusy(true);
+  if (!(await wake())) { setStatus("No se pudo conectar. Revisa tu internet e intenta de nuevo.", true); setBusy(false); return; }
   setStatus("Entrando…");
   const name = $("name").value.trim().slice(0, 14) || "Amigo"; store.set("bloques-nombre", name);
   lastJoin = { ...msg, name, color: myColor };
+  if (msg.t === "create") lastJoin.avoid = myWorlds().map(x => x.icon).filter(Boolean);
   ws = new WebSocket(SERVER.replace(/^http/, "ws") + "/bloques");
   let entered = false;
   ws.onopen = () => send(lastJoin);
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
-    if (m.t === "error") { setStatus(m.msg, true); $("b-new").disabled = $("b-flat").disabled = $("b-join").disabled = false; ws.close(); return; }
+    if (m.t === "error") { setStatus(m.msg, true); setBusy(false); ws.close(); return; }
     if (m.t === "world") { entered = true; enterWorld(m); return; }
     if (m.t === "set") { if (m.by !== myId) setBlock(m.x, m.y, m.z, m.id); return; }
     if (m.t === "players") {
@@ -450,7 +458,7 @@ async function connect(msg){
       m.list.forEach(([id, type, x, y, z, yaw]) => { let a = animals.get(id); if (!a) { a = makeAnimal(type); a.position.set(x, y, z); scene.add(a); animals.set(id, a); } lerpTo(a, x, y, z, yaw); });
     }
   };
-  ws.onclose = () => { if (entered && !$("hud").hidden) $("lost").hidden = false; else if (!entered) { $("b-new").disabled = $("b-flat").disabled = $("b-join").disabled = false; if (!$("status").classList.contains("err")) setStatus("No se pudo conectar. Intenta de nuevo.", true); } };
+  ws.onclose = () => { if (entered && !$("hud").hidden) $("lost").hidden = false; else if (!entered) { setBusy(false); if (!$("status").classList.contains("err")) setStatus("No se pudo conectar. Intenta de nuevo.", true); } };
 }
 function enterWorld(m){
   myId = m.you; code = m.code; myColor = m.color;
@@ -460,21 +468,71 @@ function enterWorld(m){
   others.forEach(o => scene.remove(o)); others.clear(); animals.forEach(a => scene.remove(a)); animals.clear();
   buildAll();
   [P.x, P.y, P.z] = m.spawn; P.vx = P.vy = P.vz = 0; P.yaw = Math.PI; P.pitch = -.45;
-  $("w-code").textContent = code; $("w-count").textContent = 1;
-  remember(code);
+  $("w-code").textContent = code; $("w-icon").textContent = m.icon || "🌍"; $("w-count").textContent = 1;
+  remember(code, m.icon, m.ownerKey);
+  if (m.ownerKey && lastJoin) lastJoin = { t: "join", code, name: lastJoin.name, color: lastJoin.color }; // al reconectar, entrar al mismo mundo
   $("start").hidden = true; $("lost").hidden = true; $("hud").hidden = false; setStatus("");
-  $("b-new").disabled = $("b-flat").disabled = $("b-join").disabled = false;
+  setBusy(false);
   toast("¡Comparte el código " + code + " con tus amigos!");
   $("help").hidden = store.get("bloques-ayuda") === "1";
 }
-function remember(c){
+// "Mis mundos" en este dispositivo: [{code, icon, own, key}]. own = lo creó aquí (cuenta para el límite y se puede borrar).
+const MAX_OWN = 5;
+let busy = false;
+// Mientras se conecta, todo desactivado; crear también se desactiva si ya llegó al límite de mundos propios
+function setBusy(v){ busy = v; $("b-join").disabled = v; $("b-new").disabled = $("b-flat").disabled = v || myWorlds().filter(x => x.own).length >= MAX_OWN; document.querySelectorAll(".wcard").forEach(c => c.style.pointerEvents = v ? "none" : ""); }
+function myWorlds(){
   let list = []; try { list = JSON.parse(store.get("bloques-mundos")) || []; } catch {}
-  list = [c, ...list.filter(x => x !== c)].slice(0, 6); store.set("bloques-mundos", JSON.stringify(list)); drawMine();
+  return list.map(x => typeof x === "string" ? { code: x, icon: null, own: false } : x).filter(x => x && typeof x.code === "string");
+}
+function saveWorlds(list){ store.set("bloques-mundos", JSON.stringify(list)); }
+function remember(c, icon, key){
+  const list = myWorlds(), old = list.find(x => x.code === c) || {};
+  const entry = { code: c, icon: icon || old.icon || null, own: !!(key || old.own), key: key || old.key };
+  // los mundos propios siempre se conservan; de los ajenos se recuerdan los 6 más recientes
+  const rest = list.filter(x => x.code !== c), own = rest.filter(x => x.own), others = rest.filter(x => !x.own).slice(0, 5);
+  saveWorlds([entry, ...own, ...others]); drawMine();
 }
 function drawMine(){
-  let list = []; try { list = JSON.parse(store.get("bloques-mundos")) || []; } catch {}
-  const box = $("mine"); box.textContent = ""; $("mine-box").hidden = !list.length;
-  list.forEach(c => { const b = document.createElement("button"); b.type = "button"; b.textContent = "🌍 " + c; b.onclick = () => connect({ t: "join", code: c }); box.append(b); });
+  const list = myWorlds(), box = $("mine"); box.textContent = ""; $("mine-box").hidden = !list.length;
+  const own = list.filter(x => x.own).length, full = own >= MAX_OWN;
+  $("own-count").textContent = full ? `Ya tienes ${MAX_OWN} mundos. Para crear otro, borra uno tuyo con 🗑️.` : `Tus mundos: ${own} de ${MAX_OWN}`;
+  $("b-new").disabled = $("b-flat").disabled = full || busy;
+  list.forEach(wd => {
+    const card = document.createElement("div"); card.className = "wcard" + (wd.own ? " own" : ""); card.setAttribute("role", "button"); card.tabIndex = 0;
+    card.innerHTML = '<span class="wi"></span><span class="wc"></span>';
+    card.querySelector(".wi").textContent = wd.icon || "🌍"; card.querySelector(".wc").textContent = wd.code;
+    card.setAttribute("aria-label", "Entrar al mundo " + wd.code);
+    card.onclick = () => { if (touchy) goFull(); connect({ t: "join", code: wd.code }); };
+    if (wd.own && wd.key) {
+      const del = document.createElement("button"); del.type = "button"; del.className = "wdel"; del.textContent = "🗑️"; del.setAttribute("aria-label", "Borrar el mundo " + wd.code);
+      del.onclick = e => { e.stopPropagation(); askDelete(wd, card); };
+      card.append(del);
+    }
+    box.append(card);
+  });
+}
+function askDelete(wd, card){
+  document.querySelectorAll(".wask").forEach(x => x.remove());
+  const ask = document.createElement("div"); ask.className = "wask";
+  ask.append(document.createTextNode(`¿Borrar para siempre ${wd.icon || ""} ${wd.code}? También se borra para tus amigos.`));
+  const yes = document.createElement("button"); yes.type = "button"; yes.className = "btn"; yes.style.background = "#ffd9d4"; yes.textContent = "Sí, borrar";
+  const no = document.createElement("button"); no.type = "button"; no.className = "btn"; no.textContent = "No";
+  no.onclick = () => ask.remove(); yes.onclick = () => { ask.remove(); deleteWorld(wd); };
+  ask.append(yes, no); card.after(ask);
+}
+async function deleteWorld(wd){
+  setStatus("Borrando…");
+  if (!(await wake())) { setStatus("No se pudo conectar. Intenta de nuevo.", true); return; }
+  const sock = new WebSocket(SERVER.replace(/^http/, "ws") + "/bloques");
+  sock.onopen = () => sock.send(JSON.stringify({ t: "delete", code: wd.code, key: wd.key }));
+  sock.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.t === "deleted") { saveWorlds(myWorlds().filter(x => x.code !== wd.code)); drawMine(); setStatus("Mundo borrado. Ya puedes crear otro."); }
+    else if (m.t === "error") setStatus(m.msg, true);
+    sock.close();
+  };
+  sock.onerror = () => setStatus("No se pudo conectar. Intenta de nuevo.", true);
 }
 function leave(){ if (ws) { ws.onclose = null; ws.close(); ws = null; } $("hud").hidden = true; $("lost").hidden = true; $("start").hidden = false; drawMine(); }
 
