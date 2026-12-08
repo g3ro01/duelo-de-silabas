@@ -87,7 +87,7 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
 #help b{white-space:nowrap}
 #palette button canvas{width:100%;height:100%;border-radius:6px;display:block;image-rendering:pixelated}
 #palette button[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 2px var(--ink)}
-#toast{position:absolute;left:50%;top:76px;transform:translateX(-50%);background:rgba(29,36,51,.85);color:#fff;padding:6px 16px;border-radius:999px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+#toast{position:absolute;left:50%;top:76px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);text-align:center;background:rgba(29,36,51,.85);color:#fff;padding:6px 16px;border-radius:18px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
 #lost{position:fixed;inset:0;background:rgba(29,36,51,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 .hint{font-size:.95rem;color:#3b4a63;margin:0}
@@ -95,6 +95,10 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
 @media (orientation:portrait){
   #hud{--S:128px;--b:70px;--B:calc(max(12px,env(safe-area-inset-bottom)) + 72px)}
   #palette{left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom))}
+  .top .ibtn{width:44px;height:44px;font-size:1.3rem;border-radius:13px;box-shadow:0 3px 0 var(--ink)}
+  .tbtns{gap:6px}
+  .chip{font-size:.95rem;padding:3px 10px;white-space:nowrap}
+  #toast{top:118px}
 }
 /* Pantallas bajas (celular acostado): todo más chico para que nada se encime */
 @media (max-height:520px){
@@ -135,7 +139,7 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
       <div class="row"><input type="text" id="code" maxlength="20" autocomplete="off" placeholder="luna-27"><button class="btn" id="b-join" type="button">Entrar</button></div>
     </div>
     <p class="status" id="status" aria-live="polite"></p>
-    <p class="hint">En tableta o celular: palanca izquierda para caminar, palanca derecha para mirar, y 🧱 Poner, ⛏️ Quitar y ⬆️ Saltar junto a la palanca derecha. ⛶ pone pantalla completa. En computadora: W A S D para caminar, arrastra el ratón para mirar, clic pone y clic derecho quita.</p>
+    <p class="hint">En tableta o celular: palanca izquierda para caminar, palanca derecha para mirar, y 🧱 Poner, ⛏️ Quitar y ⬆️ Saltar junto a la palanca derecha. ⛶ pone pantalla completa. 🐺 Cuidado: un lobo pasea por el mundo y si te alcanza te sopla lejos. ¡A una casa de ladrillos no puede entrar! En computadora: W A S D para caminar, arrastra el ratón para mirar, clic pone y clic derecho quita.</p>
   </div>
 </section>
 
@@ -146,6 +150,7 @@ input[type=text]{width:100%;font:inherit;font-size:1.3rem;padding:10px 14px;bord
       <div class="chip" id="clock" aria-label="Tiempo para la pausa de lectura">📚 <span id="clock-t"></span></div>
     </div>
     <div class="tbtns">
+      <button class="ibtn" id="b-wolf" type="button" aria-pressed="true" aria-label="Lobo" hidden>🐺</button>
       <button class="ibtn" id="b-full" type="button" aria-pressed="false" aria-label="Pantalla completa">⛶</button>
       <button class="ibtn" id="b-fly" type="button" aria-pressed="false" aria-label="Volar">🕊️</button>
       <button class="ibtn" id="b-exit" type="button" aria-label="Salir">🚪</button>
@@ -281,16 +286,19 @@ function buildChunk(cx, cz){
   chunks.set(key, out);
 }
 function buildAll(){ for (let cz = 0; cz < D / CH; cz++) for (let cx = 0; cx < W / CH; cx++) buildChunk(cx, cz); }
-function rebuildAround(x, z){
-  const cx = Math.floor(x / CH), cz = Math.floor(z / CH), keys = new Set([cx + "," + cz]);
+function chunkKeys(x, z, keys){
+  const cx = Math.floor(x / CH), cz = Math.floor(z / CH); keys.add(cx + "," + cz);
   if (x % CH === 0 && cx > 0) keys.add((cx - 1) + "," + cz); if (x % CH === CH - 1 && cx < W / CH - 1) keys.add((cx + 1) + "," + cz);
   if (z % CH === 0 && cz > 0) keys.add(cx + "," + (cz - 1)); if (z % CH === CH - 1 && cz < D / CH - 1) keys.add(cx + "," + (cz + 1));
-  keys.forEach(k => { const [a, b] = k.split(",").map(Number); buildChunk(a, b); });
+  return keys;
 }
-function setBlock(x, y, z, id){ if (!BW.inside(x, y, z)) return; blocks[BW.idx(x, y, z)] = id; rebuildAround(x, z); }
+const rebuildKeys = keys => keys.forEach(k => { const [a, b] = k.split(",").map(Number); buildChunk(a, b); });
+function setBlock(x, y, z, id){ if (!BW.inside(x, y, z)) return; blocks[BW.idx(x, y, z)] = id; rebuildKeys(chunkKeys(x, z, new Set())); }
+// Varios bloques a la vez (el lobo sopla una casa o se rearma): cada pedazo del mundo se redibuja una sola vez
+function setMany(cells){ const keys = new Set(); cells.forEach(([x, y, z, id]) => { if (!BW.inside(x, y, z)) return; blocks[BW.idx(x, y, z)] = id; chunkKeys(x, z, keys); }); rebuildKeys(keys); }
 
 // ---------- el jugador ----------
-const P = { x: W / 2, y: 20, z: D / 2, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -.2, ground: false, fly: false };
+const P = { x: W / 2, y: 20, z: D / 2, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, yaw: 0, pitch: -.2, ground: false, fly: false };
 const RAD = .3, TALL = 1.7, EYE = 1.55;
 const solidAt = (x, y, z) => { const id = get(Math.floor(x), Math.floor(y), Math.floor(z)); return id !== B.AIR && id !== B.WATER; };
 function hits(x, y, z){
@@ -308,7 +316,8 @@ function step(dt){
   const speed = P.fly ? 7 : inWater ? 2.6 : 4.3;
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
   // adelante es -z de la cámara
-  const wx = (-fx * input.mz + fz * input.mx) * speed, wz = (-fz * input.mz - fx * input.mx) * speed;
+  const wx = (-fx * input.mz + fz * input.mx) * speed + P.kx, wz = (-fz * input.mz - fx * input.mx) * speed + P.kz;
+  const dk = Math.exp(-3.5 * dt); P.kx = Math.abs(P.kx * dk) < .05 ? 0 : P.kx * dk; P.kz = Math.abs(P.kz * dk) < .05 ? 0 : P.kz * dk;
   if (P.fly) { P.vy = (input.up ? 6 : 0) - (input.down ? 6 : 0); }
   else if (inWater) { P.vy = Math.max(P.vy - 8 * dt, -2.5); if (input.up) P.vy = 3; }
   else { P.vy -= 24 * dt; if (input.up && P.ground) P.vy = 8.2; }
@@ -323,7 +332,8 @@ function step(dt){
   if (hits(P.x, ny, P.z)) { if (P.vy < 0) { P.ground = true; P.y = Math.floor(ny) + 1; } P.vy = 0; } else P.y = ny;
   if (P.y > H + 6) { P.y = H + 6; P.vy = 0; }
   if (P.y < -8) { P.y = BW.surface(blocks, Math.floor(P.x), Math.floor(P.z)) + .1; P.vy = 0; } // si se cae del mundo, vuelve arriba
-  camera.position.set(P.x, P.y + EYE, P.z); camera.rotation.set(P.pitch, P.yaw, 0);
+  if (shake > 0) shake = Math.max(0, shake - dt);
+  camera.position.set(P.x, P.y + EYE, P.z); camera.rotation.set(P.pitch, P.yaw, shake ? Math.sin(performance.now() / 25) * .06 * shake : 0);
 }
 
 // ---------- tocar un bloque: rayo desde la cámara (DDA) ----------
@@ -393,12 +403,12 @@ function beep(f){ try { ac = ac || new (window.AudioContext || window.webkitAudi
 
 // ---------- otros jugadores y animalitos (hechos de cubos) ----------
 const box = (w, h, d, color, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color })); m.position.set(x, y, z); return m; };
-function label(text){
-  const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = 256; c.height = 64;
-  g.font = "bold 36px Baloo 2, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-  const w = Math.min(250, g.measureText(text).width + 30); g.fillStyle = "rgba(29,36,51,.75)"; g.beginPath(); g.roundRect ? g.roundRect(128 - w / 2, 8, w, 48, 24) : g.rect(128 - w / 2, 8, w, 48); g.fill();
-  g.fillStyle = "#fff"; g.fillText(text, 128, 34);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false })); s.scale.set(1.6, .4, 1); return s;
+function label(text, wide){
+  const cw = wide ? 512 : 256, c = document.createElement("canvas"), g = c.getContext("2d"); c.width = cw; c.height = 64;
+  g.font = 'bold 36px "Baloo 2", "Trebuchet MS", sans-serif'; g.textAlign = "center"; g.textBaseline = "middle";
+  const w = Math.min(cw - 6, g.measureText(text).width + 30); g.fillStyle = "rgba(29,36,51,.75)"; g.beginPath(); g.roundRect ? g.roundRect(cw / 2 - w / 2, 8, w, 48, 24) : g.rect(cw / 2 - w / 2, 8, w, 48); g.fill();
+  g.fillStyle = "#fff"; g.fillText(text, cw / 2, 34);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false })); s.scale.set(wide ? 3.2 : 1.6, .4, 1); return s;
 }
 function makePerson(name, color){
   const g = new THREE.Group();
@@ -419,6 +429,86 @@ function makeAnimal(type){
   else { g.add(box(.35, .35, .45, 0xffffff, 0, .4, 0), box(.25, .3, .25, 0xffffff, 0, .65, .2), box(.12, .08, .12, 0xf5b700, 0, .62, .36), box(.06, .12, .12, 0xe2574c, 0, .84, .2)); g.add(box(.06, .25, .06, 0xf5b700, -.08, .12, 0), box(.06, .25, .06, 0xf5b700, .08, .12, 0)); }
   return g;
 }
+// El lobo feroz: gris, de cubos, con ojos amarillos. El servidor decide a dónde va; aquí solo se dibuja y suena.
+function makeWolf(){
+  const g = new THREE.Group(), fur = 0x6f7480, light = 0xc3c8d1, dark = 0x3b3f48;
+  const body = new THREE.Group(); body.name = "body"; g.add(body);
+  body.add(box(.5, .5, 1.05, fur, 0, .62, -.05), box(.52, .34, .36, light, 0, .52, .3));
+  [[-.16, .3], [.16, .3], [-.16, -.4], [.16, -.4]].forEach(([x, z]) => body.add(box(.15, .42, .15, dark, x, .21, z)));
+  const tail = box(.14, .14, .5, fur, 0, .8, -.72); tail.rotation.x = .55; body.add(tail);
+  const head = new THREE.Group(); head.name = "head"; head.position.set(0, .9, .58); g.add(head);
+  head.add(box(.44, .4, .4, fur, 0, 0, 0), box(.26, .2, .32, light, 0, -.09, .32), box(.11, .08, .06, 0x1b1b1f, 0, -.03, .5));
+  head.add(box(.09, .07, .02, 0xf5c518, -.11, .08, .205), box(.09, .07, .02, 0xf5c518, .11, .08, .205));
+  head.add(box(.11, .17, .08, dark, -.13, .27, -.06), box(.11, .17, .08, dark, .13, .27, -.06));
+  g.scale.setScalar(1.15);
+  return g;
+}
+const WOLF_TXT = { sniff: "👃", smell: "👃 ¡Huelo, huelo!", huff: "🌬️ ¡Soplaré y soplaré!", huffFail: "🌬️ ¡Soplaré y soplaré!", fail: "😩 ¡Es de ladrillos!", hmm: "🤔", fuu: "💨 ¡FUUU!", rest: "💤" };
+let wolf = null, wolfSt = "", wolfOn = true, wolfCtl = false;
+const wolfVol = (x, z) => Math.max(0, 1 - Math.hypot(P.x - x, P.z - z) / 28);
+function updateWolf(d){
+  if (!d) { if (wolf) { scene.remove(wolf); wolf = null; } wolfSt = ""; return; }
+  const [x, y, z, yaw, st, target] = d;
+  if (!wolf) { wolf = makeWolf(); wolf.position.set(x, y, z); scene.add(wolf); }
+  lerpTo(wolf, x, y, z, yaw);
+  if (st === wolfSt) return;
+  wolfSt = st;
+  const old = wolf.getObjectByName("bub"); if (old) { wolf.remove(old); old.material.map.dispose(); old.material.dispose(); }
+  if (WOLF_TXT[st]) { const b = label(WOLF_TXT[st], true); b.name = "bub"; b.position.set(0, 1.75, 0); b.scale.set(3.6, .45, 1).multiplyScalar(1 / 1.15); wolf.add(b); }
+  const v = reading ? 0 : wolfVol(x, z);
+  if (st === "smell") { howl(v); if (target === myId && !reading) toast("👃 ¡El lobo te olió! Corre a una casa de ladrillos 🧱"); }
+  else if (st === "sniff") sniffs(v * .7);
+  else if (st === "huff" || st === "huffFail") whoosh(v, 2.4);
+  else if (st === "fail") womp(v);
+}
+function actx(){ try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); return ac; } catch { return null; } }
+let noiseBuf = null;
+function noise(a){ if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = a.createBufferSource(); s.buffer = noiseBuf; s.loop = true; return s; }
+function howl(v){ // ¡Auuuu!
+  const a = actx(); if (!a || v <= .02) return; const t = a.currentTime, o = a.createOscillator(), g = a.createGain(), lfo = a.createOscillator(), lg = a.createGain();
+  o.type = "sine"; o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(620, t + .45); o.frequency.setValueAtTime(620, t + .9); o.frequency.exponentialRampToValueAtTime(380, t + 1.7);
+  lfo.frequency.value = 6; lg.gain.value = 10; lfo.connect(lg).connect(o.frequency);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16 * v, t + .2); g.gain.setValueAtTime(.16 * v, t + 1.2); g.gain.exponentialRampToValueAtTime(.0001, t + 1.8);
+  o.connect(g).connect(a.destination); o.start(t); lfo.start(t); o.stop(t + 1.85); lfo.stop(t + 1.85);
+}
+function sniffs(v){ // snif, snif, snif
+  const a = actx(); if (!a || v <= .02) return; const t0 = a.currentTime;
+  for (let k = 0; k < 3; k++) { const t = t0 + k * .13, s = noise(a), bp = a.createBiquadFilter(), g = a.createGain(); bp.type = "bandpass"; bp.frequency.value = 2400; bp.Q.value = 1.2;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12 * v, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .08); s.connect(bp).connect(g).connect(a.destination); s.start(t); s.stop(t + .1); }
+}
+function whoosh(v, dur){ // soplido que crece y se va
+  const a = actx(); if (!a || v <= .02) return; const t = a.currentTime, s = noise(a), lp = a.createBiquadFilter(), g = a.createGain(); lp.type = "lowpass";
+  lp.frequency.setValueAtTime(300, t); lp.frequency.exponentialRampToValueAtTime(1800, t + dur * .75); lp.frequency.exponentialRampToValueAtTime(250, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3 * v, t + dur * .7); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(lp).connect(g).connect(a.destination); s.start(t); s.stop(t + dur + .05);
+}
+function womp(v){ // uuuh, no pudo
+  const a = actx(); if (!a || v <= .02) return; const t0 = a.currentTime;
+  [[330, 220, 0, .3], [260, 160, .35, .5]].forEach(([f1, f2, d, len]) => { const t = t0 + d, o = a.createOscillator(), g = a.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + len);
+    g.gain.setValueAtTime(.15 * v, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(a.destination); o.start(t); o.stop(t + len + .02); });
+}
+// Bloques que salen volando cuando el lobo sopla
+const debrisList = [], debrisGeo = new THREE.BoxGeometry(.5, .5, .5), debrisMat = {};
+function debris(cells, from){
+  cells.slice(0, 60).forEach(([x, y, z, id]) => {
+    const m = new THREE.Mesh(debrisGeo, debrisMat[id] || (debrisMat[id] = new THREE.MeshLambertMaterial({ color: GHOST_COLOR[id] || 0xffffff })));
+    m.position.set(x + .5, y + .5, z + .5);
+    const dx = x + .5 - from[0], dz = z + .5 - from[1], l = Math.hypot(dx, dz) || 1, sp = 4 + Math.random() * 4;
+    m.v = [dx / l * sp + (Math.random() - .5) * 2, 4 + Math.random() * 5, dz / l * sp + (Math.random() - .5) * 2]; m.life = 1.3 + Math.random() * .5;
+    scene.add(m); debrisList.push(m);
+  });
+}
+function tickDebris(dt){
+  for (let i = debrisList.length - 1; i >= 0; i--) {
+    const m = debrisList[i]; m.life -= dt; m.v[1] -= 14 * dt;
+    m.position.set(m.position.x + m.v[0] * dt, m.position.y + m.v[1] * dt, m.position.z + m.v[2] * dt); m.rotation.x += 6 * dt; m.rotation.y += 4 * dt;
+    m.scale.setScalar(Math.max(.01, Math.min(1, m.life)));
+    if (m.life <= 0) { scene.remove(m); debrisList.splice(i, 1); }
+  }
+}
+// Si el lobo te alcanza: ¡FUUU! sales volando hacia atrás (sin perder nada)
+function knock(d){ if (reading) return; P.kx = d[0] * 10; P.kz = d[1] * 10; if (!P.fly) P.vy = 7; shake = .5; toast("💨 ¡FUUU! El lobo te sopló"); }
+let shake = 0, lastRearma = 0;
 const others = new Map(), animals = new Map();
 function lerpTo(obj, x, y, z, yaw){ obj.tx = x; obj.ty = y; obj.tz = z; obj.tyaw = yaw; }
 
@@ -464,7 +554,13 @@ async function connect(msg){
     if (m.t === "left") { const o = others.get(m.id); if (o) { scene.remove(o); others.delete(m.id); toast("Un amigo salió del mundo"); } return; }
     if (m.t === "animals") {
       m.list.forEach(([id, type, x, y, z, yaw]) => { let a = animals.get(id); if (!a) { a = makeAnimal(type); a.position.set(x, y, z); scene.add(a); animals.set(id, a); } lerpTo(a, x, y, z, yaw); });
+      updateWolf(m.wolf); return;
     }
+    if (m.t === "sopla") { setMany(m.cells.map(([x, y, z]) => [x, y, z, B.AIR])); debris(m.cells, m.from); whoosh(reading ? 0 : wolfVol(...m.from), 1.3); return; }
+    if (m.t === "rearma") { setMany(m.cells); const now = performance.now(); if (now - lastRearma > 450 && !reading) { lastRearma = now; const [x, , z] = m.cells[0]; const v = wolfVol(x, z); if (v > .1) beep(700 + Math.random() * 300); } return; }
+    if (m.t === "lobo-ev" && m.e === "fuu") { if (wolf) whoosh(reading ? 0 : wolfVol(wolf.position.x, wolf.position.z), .9); if (m.id === myId) knock(m.d); return; }
+    if (m.t === "lobo") { wolfOn = m.on; showWolfBtn(); if (!m.on) updateWolf(null); toast(m.on ? "🐺 ¡El lobo salió a pasear!" : "😴 El lobo se fue a dormir"); return; }
+    if (m.t === "aviso") { toast(m.msg); return; }
   };
   ws.onclose = () => { if (entered && !$("hud").hidden) $("lost").hidden = false; else if (!entered) { setBusy(false); if (!$("status").classList.contains("err")) setStatus("No se pudo conectar. Intenta de nuevo.", true); } };
 }
@@ -472,18 +568,25 @@ function enterWorld(m){
   myId = m.you; code = m.code; myColor = m.color;
   blocks = BW.generate(m.seed, m.kind);
   m.edits.forEach(([i, id]) => { blocks[+i] = id; });
+  (m.blown || []).forEach(i => { blocks[+i] = B.AIR; }); // lo que el lobo acaba de tumbar (regresa solo)
   chunks.forEach(list => list.forEach(x => { scene.remove(x); x.geometry.dispose(); })); chunks.clear();
-  others.forEach(o => scene.remove(o)); others.clear(); animals.forEach(a => scene.remove(a)); animals.clear();
+  others.forEach(o => scene.remove(o)); others.clear(); animals.forEach(a => scene.remove(a)); animals.clear(); updateWolf(null);
+  debrisList.forEach(d => scene.remove(d)); debrisList.length = 0; P.kx = P.kz = 0; shake = 0;
   buildAll();
   [P.x, P.y, P.z] = m.spawn; P.vx = P.vy = P.vz = 0; P.yaw = Math.PI; P.pitch = -.45;
   $("w-code").textContent = code; $("w-icon").textContent = m.icon || "🌍"; $("w-count").textContent = 1;
   remember(code, m.icon, m.ownerKey);
+  wolfOn = m.lobo !== false; wolfCtl = !!m.sinDueno || myWorlds().some(x => x.code === code && x.key); showWolfBtn();
   if (m.ownerKey && lastJoin) lastJoin = { t: "join", code, name: lastJoin.name, color: lastJoin.color }; // al reconectar, entrar al mismo mundo
   $("start").hidden = true; $("lost").hidden = true; $("hud").hidden = false; setStatus("");
   setBusy(false);
   toast("¡Comparte el código " + code + " con tus amigos!");
   $("help").hidden = store.get("bloques-ayuda") === "1";
+  clearTimeout(enterWorld.t); enterWorld.t = setTimeout(() => { if (wolfOn && !$("hud").hidden && !reading) toast("🐺 Cuidado: anda un lobo. ¡En una casa de ladrillos no te alcanza!"); }, 2600);
 }
+// Botón 🐺 (solo quien creó el mundo): dormir o despertar al lobo
+function showWolfBtn(){ const b = $("b-wolf"); b.hidden = !wolfCtl; b.textContent = wolfOn ? "🐺" : "💤"; b.setAttribute("aria-pressed", wolfOn); b.setAttribute("aria-label", wolfOn ? "El lobo anda suelto. Toca para dormirlo" : "El lobo está dormido. Toca para despertarlo"); }
+$("b-wolf").onclick = () => { const own = myWorlds().find(x => x.code === code); send({ t: "lobo", on: !wolfOn, key: own && own.key }); };
 // "Mis mundos" en este dispositivo: [{code, icon, own, key}]. own = lo creó aquí (cuenta para el límite y se puede borrar).
 const MAX_OWN = 5;
 let busy = false;
@@ -578,7 +681,7 @@ function endReading(){
   toast("¡Muy bien! A seguir construyendo 🧱"); beep(880);
 }
 addEventListener("message", e => { if (readFrame && e.source === readFrame.contentWindow && e.data && e.data.type === "duelo-fin") endReading(); });
-function leave(){ if (readFrame) { readFrame.remove(); readFrame = null; } reading = false; if (ws) { ws.onclose = null; ws.close(); ws = null; } $("hud").hidden = true; $("lost").hidden = true; $("start").hidden = false; drawMine(); }
+function leave(){ if (readFrame) { readFrame.remove(); readFrame = null; } reading = false; updateWolf(null); if (ws) { ws.onclose = null; ws.close(); ws = null; } $("hud").hidden = true; $("lost").hidden = true; $("start").hidden = false; drawMine(); }
 
 // ---------- inicio ----------
 let myColor = COLORS.includes(store.get("bloques-color")) ? store.get("bloques-color") : COLORS[1];
@@ -686,6 +789,17 @@ function frame(now){
     const k = Math.min(1, dt * 10);
     others.forEach(o => { o.position.x += (o.tx - o.position.x) * k; o.position.y += (o.ty - o.position.y) * k; o.position.z += (o.tz - o.position.z) * k; o.rotation.y = o.tyaw + Math.PI; });
     animals.forEach(a => { a.position.x += (a.tx - a.position.x) * k; a.position.y += (a.ty - a.position.y) * k; a.position.z += (a.tz - a.position.z) * k; a.rotation.y = a.tyaw; });
+    if (wolf) {
+      wolf.position.x += (wolf.tx - wolf.position.x) * k; wolf.position.y += (wolf.ty - wolf.position.y) * k; wolf.position.z += (wolf.tz - wolf.position.z) * k;
+      let dy = wolf.tyaw - wolf.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); wolf.rotation.y += dy * k;
+      const t = now / 1000, head = wolf.getObjectByName("head"), body = wolf.getObjectByName("body");
+      // olfatea con la cabeza abajo; al soplar se infla; descansando se agacha
+      head.rotation.x = wolfSt === "sniff" || wolfSt === "smell" || wolfSt === "hmm" ? .45 + Math.sin(t * 14) * .12 : 0;
+      const puff = wolfSt === "huff" || wolfSt === "huffFail" ? 1 + Math.abs(Math.sin(t * 5)) * .18 : 1;
+      body.scale.set(puff, puff, 1); head.scale.setScalar(wolfSt === "fuu" ? 1.15 : 1);
+      body.position.y = wolfSt === "rest" ? -.15 : 0; head.position.y = wolfSt === "rest" ? .72 : .9;
+    }
+    tickDebris(dt);
     clouds.position.x = (clouds.position.x + dt * .4) % 40;
     updateAim();
     if (popT > 0) { popT -= dt; popMesh.material.opacity = Math.max(0, popT * 2.4); }
@@ -695,7 +809,7 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 // Solo en pruebas locales (?server=http://localhost:…): acceso para diagnosticar
-if (SERVER.startsWith("http://")) window.__dbg = { P, raycast, get, hits };
+if (SERVER.startsWith("http://")) window.__dbg = { P, raycast, get, hits, get wolf(){ return wolf; }, get wolfSt(){ return wolfSt; } };
 })();
 </script>
 </body>
